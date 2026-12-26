@@ -1,5 +1,5 @@
 /*!
- * @brief EchoLM server entry point and command-line options.
+ * @brief EchoLM entry point and command-line options.
  * @author Jakit
  * @date 2026/12/27
  * @copyright
@@ -19,7 +19,12 @@
 
 #include "echo/inference/generation.hpp"
 #include "echo/server/http_server.hpp"
+#include "model_list.hpp"
 #include "startup.hpp"
+
+#ifdef _WIN32
+#include "echo/pull/model_pull.hpp"
+#endif
 
 #if defined(ECHO_WITH_OPENVINO) || defined(ECHO_TRANSPORT_FIXTURE)
 #include "echo/inference/openvino_backend.hpp"
@@ -39,11 +44,27 @@ namespace {
     constexpr unsigned short defaultPort = 18080;
     constexpr auto contextLengthEnv = "ECHO_CONTEXT_LENGTH";
 
+    enum class Command { Serve, Pull, List, Check };
+
+    Command parseCommand(std::string_view command) {
+        if (command == "serve") return Command::Serve;
+        if (command == "pull") return Command::Pull;
+        if (command == "list") return Command::List;
+        if (command == "check") return Command::Check;
+        throw std::invalid_argument("Unknown command: " + std::string(command) + "; use --help");
+    }
+
     struct Options {
         std::string ModelsFile;
+        std::filesystem::path ModelPath;
         std::string ModelId = defaultModelId;
         unsigned short Port = defaultPort;
         bool Help = false;
+        bool DryRun = false;
+        bool Repair = false;
+        bool Quiet = false;
+        bool JsonOutput = false;
+        Echo::App::ListFilter Filter = Echo::App::ListFilter::All;
         std::optional<size_t> DefaultContext;
     };
 
@@ -71,24 +92,43 @@ namespace {
     }
 #endif
 
-    Options parseOptions(int argc, char **argv) {
+    Options parseOptions(Command action, int argc, char **argv) {
         Options result;
         if (argc == 1 || (argc == 2 && (std::string_view(argv[1]) == "--help" ||
                                         std::string_view(argv[1]) == "-h"))) {
             result.Help = true;
             return result;
         }
-        if (std::string_view(argv[1]) != "serve")
-            throw std::invalid_argument("Expected 'serve'; use --help for usage");
+        if (action == Command::Pull || action == Command::Check) result.ModelId.clear();
         int i = 2;
-        if (i < argc && argv[i][0] && argv[i][0] != '-') result.ModelId = argv[i++];
+        if (action != Command::List && i < argc && argv[i][0] && argv[i][0] != '-')
+            result.ModelId = argv[i++];
         for (; i < argc; ++i) {
             const std::string name = argv[i];
             if (name == "--help" || name == "-h") {
                 result.Help = true;
                 continue;
             }
-            if (name != "--port" && name != "--models-file" && name != "--default-context") {
+            if (action == Command::Pull &&
+                (name == "--dry-run" || name == "--repair" || name == "--quiet")) {
+                if (name == "--dry-run") result.DryRun = true;
+                if (name == "--repair") result.Repair = true;
+                if (name == "--quiet") result.Quiet = true;
+                continue;
+            }
+            if (action == Command::List) {
+                if (name == "--json" || name == "-j") {
+                    result.JsonOutput = true;
+                    continue;
+                }
+                if (name.rfind("--filter=", 0) == 0) {
+                    result.Filter = Echo::App::parseListFilter(std::string_view(name).substr(9));
+                    continue;
+                }
+            }
+            if (name != "--models-file" && name != "--model-path" &&
+                !(action == Command::Serve && (name == "--port" || name == "--default-context")) &&
+                !(action == Command::List && name == "--filter")) {
                 throw std::invalid_argument("Unknown option: " + name);
             }
             if (++i == argc || std::string(argv[i]).empty() ||
@@ -98,6 +138,10 @@ namespace {
             const std::string value = argv[i];
             if (name == "--models-file") {
                 result.ModelsFile = value;
+            } else if (name == "--model-path") {
+                result.ModelPath = std::filesystem::path(value);
+            } else if (name == "--filter") {
+                result.Filter = Echo::App::parseListFilter(value);
             } else if (name == "--default-context") {
                 result.DefaultContext = parseDefaultContext(value, "--default-context");
             } else {
@@ -111,30 +155,96 @@ namespace {
                 result.Port = static_cast<unsigned short>(port);
             }
         }
+        if ((action == Command::Pull || action == Command::Check) &&
+            !result.Help && result.ModelId.empty())
+            throw std::invalid_argument("MODEL is required; use --help for usage");
         return result;
     }
 
 } // namespace
 
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--version") {
+        std::cout << "elm " << ECHO_VERSION << '\n';
+        return 0;
+    }
+    auto action = Command::Serve;
     try {
-        auto options = parseOptions(argc, argv);
+        const bool globalHelp = argc == 2 && (std::string_view(argv[1]) == "--help" ||
+                                               std::string_view(argv[1]) == "-h");
+        if (argc > 1 && !globalHelp)
+            action = parseCommand(argv[1]);
+        const auto options = parseOptions(action, argc, argv);
         if (options.Help) {
+            if (action == Command::Pull) {
+                std::cout << "Usage: elm pull MODEL [--dry-run] [--repair] [--quiet]"
+                             " [--model-path DIR] [--models-file FILE]\n"
+                             "  MODEL             Catalog tag or model ID\n"
+                             "  --dry-run         Show the download plan without writing or networking\n"
+                             "  --repair          Replace only missing or invalid files at the pinned revision\n"
+                             "  --quiet           Suppress download progress, not results or dry-run plans\n"
+                             "  --models-file FILE  Read the catalog and its adjacent model_info.json\n"
+                             "  --model-path DIR    Override ECHO_MODEL_PATH with an absolute library root\n"
+                             "  Downloads are supported on Windows.\n";
+                return 0;
+            }
+            if (action == Command::List) {
+                std::cout << "Usage: elm list [--filter all|installed|not-installed] [--json|-j]"
+                             " [--model-path DIR] [--models-file FILE]\n"
+                             "  List catalog models and check required local files without"
+                             " networking or hashing.\n";
+                return 0;
+            }
+            if (action == Command::Check) {
+                std::cout << "Usage: elm check MODEL [--model-path DIR] [--models-file FILE]\n"
+                             "  Check required files, sizes and hashes offline on Windows.\n";
+                return 0;
+            }
             std::cout
                 << "Echo: loopback-only OpenAI-compatible NPU server\n"
-                   "Usage: echo_server serve [MODEL_ID] [--port PORT] [--default-context TOKENS]\n"
-                   "  MODEL_ID          Installed model (default: "
+                   "Usage: elm serve [MODEL] [--port PORT] [--default-context TOKENS] [--model-path DIR]\n"
+#ifdef _WIN32
+                   "       elm pull MODEL [--dry-run] [--repair] [--quiet] [--model-path DIR]\n"
+                   "       elm check MODEL [--model-path DIR]\n"
+#endif
+                   "       elm list [--filter all|installed|not-installed] [--json]\n"
+                   "  MODEL             Installed model tag or ID (default: "
                 << defaultModelId
                 << ")\n"
                    "  --models-file FILE  Override the executable-relative model catalog\n"
+                   "  --model-path DIR    Override ECHO_MODEL_PATH with an absolute library root\n"
                    "  --default-context TOKENS  Override "
                 << contextLengthEnv
                 << " and the catalog context default\n"
                    "  --port PORT       127.0.0.1 TCP port (default: "
                 << defaultPort
                 << ")\n"
-                   "  --help            Show this help\n";
+                   "  --help            Show this help\n"
+                   "  --version         Show the application version\n";
             return 0;
+        }
+        const auto catalogPath = [&] {
+            return options.ModelsFile.empty() ? Echo::App::defaultCatalogPath()
+                                              : std::filesystem::path(options.ModelsFile);
+        };
+        if (action == Command::List) {
+            Echo::App::listModels(catalogPath(), Echo::Inference::modelLibraryRoot(options.ModelPath),
+                                  options.Filter, options.JsonOutput, std::cout);
+            return 0;
+        }
+        if (action == Command::Pull || action == Command::Check) {
+#ifdef _WIN32
+            const auto library = Echo::Inference::modelLibraryRoot(options.ModelPath);
+            if (action == Command::Check)
+                return Echo::Pull::checkModel(options.ModelId, catalogPath(), library, std::cout) ? 0 : 1;
+            const auto repairSlot = options.Repair && !options.DryRun
+                ? Echo::App::reserveInferenceProcess() : Echo::App::WindowsHandle{};
+            Echo::Pull::pullModel(options.ModelId, catalogPath(), library,
+                                 {options.DryRun, options.Repair, options.Quiet}, std::cout);
+            return 0;
+#else
+            throw std::runtime_error("Model download and verification are currently supported only on Windows");
+#endif
         }
 #if !defined(ECHO_WITH_OPENVINO) && !defined(ECHO_TRANSPORT_FIXTURE)
         throw std::runtime_error(
@@ -144,31 +254,37 @@ int main(int argc, char **argv) {
 #ifdef ECHO_TRANSPORT_FIXTURE
         std::cerr << "[echo] TEST-ONLY transport fixture: no model inference\n";
 #endif
-        if (!options.DefaultContext) options.DefaultContext = environmentDefaultContext();
-        const auto catalog = options.ModelsFile.empty() ? Echo::App::defaultCatalogPath()
-                                                        : std::filesystem::path(options.ModelsFile);
-        const auto models = Echo::Inference::readModelCatalog(catalog, options.DefaultContext);
+        const auto defaultContext = options.DefaultContext ? options.DefaultContext
+                                                           : environmentDefaultContext();
+#if defined(_WIN32) && defined(ECHO_WITH_OPENVINO)
+        const auto inferenceSlot = Echo::App::reserveInferenceProcess();
+#endif
+        const auto models = Echo::Inference::readModelCatalog(catalogPath(), defaultContext,
+                                                               options.ModelPath);
         const Echo::Inference::ModelSpec *initial = nullptr;
         for (const auto &model : models) {
-            if (model.Id == options.ModelId) {
+            if (model.Id == options.ModelId || model.Tag == options.ModelId) {
                 initial = &model;
+                break;
             }
         }
         if (!initial) {
             throw std::invalid_argument("Selected model is not available: " + options.ModelId +
-                                        "; check ECHO_MODEL_PATH or select an installed model ID");
+                                        "; check --model-path or ECHO_MODEL_PATH and select an installed model");
         }
 #if defined(_WIN32) && defined(ECHO_WITH_OPENVINO)
-        const auto inferenceSlot = Echo::App::reserveInferenceProcess();
         Echo::App::configureBundledRuntime();
 #endif
         const auto initialPlan = initial->PlanFor(initial->DefaultContext);
         Echo::Inference::GenerationWorker worker(loadBackend, *initial, initialPlan, models);
-        Echo::Server::RunHttpServer(options.Port, worker, options.ModelId);
+        Echo::Server::RunHttpServer(options.Port, worker, initial->Id);
         return 0;
 #endif
     } catch (const std::exception &error) {
-        std::cerr << "[echo] startup/server error: " << error.what() << '\n';
+        const auto *prefix = action == Command::Pull ? "[echo] pull error: "
+            : action == Command::Check ? "[echo] check error: "
+            : action == Command::List ? "[echo] list error: " : "[echo] startup/server error: ";
+        std::cerr << prefix << error.what() << '\n';
         return 1;
     }
 }

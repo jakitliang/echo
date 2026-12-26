@@ -70,13 +70,13 @@ foreach ($name in @('FETCHCONTENT_SOURCE_DIR_BOOST', 'FETCHCONTENT_SOURCE_DIR_JS
         $dependencyArgs += "-D${name}:PATH="
     }
 }
-$packageTests = @('core', 'protocol', 'model_metadata', 'transport', 'context_capacity')
+$packageTests = @('core', 'protocol', 'model_metadata', 'transport', 'context_capacity', 'pull', 'model_list')
 $testFilter = '^(' + ($packageTests -join '|') + ')$'
 Push-Location $root
 try {
     & $cmakePath --preset $preset.name -B $build '-DECHO_BUILD_TESTS=ON' "-DPython3_EXECUTABLE=$pythonPath" @dependencyArgs
     if ($LASTEXITCODE -ne 0) { throw 'Clean Echo configuration failed.' }
-    & $cmakePath --build $build --config Release --parallel 2 --target echo_server echo_core_tests `
+    & $cmakePath --build $build --config Release --parallel 2 --target elm echo_core_tests `
         echo_protocol_tests echo_model_metadata_tests echo_transport_fixture echo_context_capacity_tests
     if ($LASTEXITCODE -ne 0) { throw 'Echo Release build failed.' }
     $testList = & $ctest --test-dir $build -C Release -R $testFilter --show-only=json-v1
@@ -133,9 +133,27 @@ $oldPath = $env:PATH
 Push-Location $output
 try {
     $env:PATH = Join-Path $env:SystemRoot 'System32'
-    $helpText = & (Join-Path $bin 'echo_server.exe') serve --help
-    if ($LASTEXITCODE -ne 0 -or ($helpText -join "`n") -notmatch 'echo_server serve') {
+    $elm = Join-Path $bin 'elm.exe'
+    $versionText = & $elm --version
+    $productVersion = (Get-Item -LiteralPath $elm).VersionInfo.ProductVersion
+    if ($LASTEXITCODE -ne 0 -or -not $productVersion -or
+        ($versionText -join "`n") -cne "elm $productVersion") {
+        throw 'Staged CLI version does not match the Windows product version.'
+    }
+    $helpText = & $elm serve --help
+    if ($LASTEXITCODE -ne 0 -or ($helpText -join "`n") -notmatch 'Usage: elm serve') {
         throw 'Staged server CLI smoke check failed.'
+    }
+    $oldModelPath = $env:ECHO_MODEL_PATH
+    try {
+        $env:ECHO_MODEL_PATH = Join-Path $stage 'pull-smoke-library'
+        $pullPlan = & $elm pull 'lfm2.5:1.2b' --dry-run
+        if ($LASTEXITCODE -ne 0 -or ($pullPlan -join "`n") -notmatch 'Total download: up to ' -or
+            (Test-Path -LiteralPath $env:ECHO_MODEL_PATH)) {
+            throw 'Staged model pull preview smoke check failed.'
+        }
+    } finally {
+        $env:ECHO_MODEL_PATH = $oldModelPath
     }
 } finally {
     $env:PATH = $oldPath

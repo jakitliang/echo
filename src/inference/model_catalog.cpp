@@ -8,12 +8,11 @@
 
 #include <algorithm>
 #include <fstream>
-#include <regex>
-#include <set>
 #include <stdexcept>
 #include <utility>
 
 #include "echo/inference/model_catalog.hpp"
+#include "echo/model/catalog.hpp"
 
 namespace Echo::Inference {
 
@@ -104,78 +103,44 @@ namespace Echo::Inference {
     std::vector<ModelSpec> readLibraryModelList(const json &document,
                                                 std::optional<size_t> defaultOverride,
                                                 const std::filesystem::path &library) {
-        if (!document.is_object() || !document.contains("model_path") ||
-            !document.contains("models") || !document.at("models").is_object() ||
-            document.at("models").empty())
-            throw std::invalid_argument(
-                "Expected model_list.json format: model_path and a nonempty models object; legacy catalogs are not supported");
-        static const std::regex safeName("[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?");
-        static const std::regex safeModelPath("[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?"
-                                              "(?:/[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?)*");
-        const auto modelPath = document.at("model_path").get<std::string>();
-        if (!std::regex_match(modelPath, safeModelPath))
-            throw std::invalid_argument("model_path must be a relative path within the library");
-        const auto modelsDir = library / modelPath;
-        std::set<std::string> names;
+        const auto catalog = Model::parseCatalog(document);
+        const auto modelsDir = library / catalog.ModelPath;
         std::vector<ModelSpec> result;
-        for (const auto &family : document.at("models")) {
-            if (!family.is_object() || family.empty())
-                throw std::invalid_argument("Model family must contain variants");
-            for (const auto &entry : family) {
-                const auto name = entry.at("name").get<std::string>();
-                if (!std::regex_match(name, safeName) || !names.insert(name).second)
-                    throw std::invalid_argument("Invalid or duplicate model name: " + name);
-                std::set<std::string> files;
-                if (!entry.at("files").is_array())
-                    throw std::invalid_argument("Model list entry requires a files array: " + name);
-                for (const auto &item : entry.at("files")) {
-                    const auto file = item.get<std::string>();
-                    if (!std::regex_match(file, safeName) || !files.insert(file).second)
-                        throw std::invalid_argument("Invalid or duplicate model file: " + file);
-                }
-                for (const auto *required : {"config.json", "generation_config.json",
-                                             "openvino_model.xml", "openvino_model.bin"}) {
-                    if (!files.count(required))
-                        throw std::invalid_argument("Model list omits required file: " +
-                                                    std::string(required));
-                }
-                const auto dir = modelsDir / name;
-                if (!std::filesystem::exists(dir)) continue;
-                for (const auto &file : files) {
-                    const auto path = dir / file;
-                    if (!std::filesystem::is_regular_file(path))
-                        throw std::invalid_argument("Installed model file is missing: " +
-                                                    path.string());
-                }
-                const auto &params = entry.at("params");
-                if (!params.is_object() || params.at("NPUW_DEVICES") != "NPU" ||
-                    params.at("NPUW_FALLBACK_EXEC") != false || params.contains("CACHE_DIR"))
-                    throw std::invalid_argument(
-                        "Model params require NPU only, no fallback or CACHE_DIR: " + name);
-                if (params.contains("MAX_PROMPT_LEN") || params.contains("NPUW_LLM_MAX_PROMPT_LEN"))
-                    throw std::invalid_argument(
-                        "Model params cannot override the derived NPU prompt length: " + name);
-                size_t requested;
-                try {
-                    if (!entry.contains("default_context_length"))
-                        throw std::invalid_argument("Missing default_context_length");
-                    requested = positiveContextLength(entry.at("default_context_length"));
-                } catch (const std::invalid_argument &) {
-                    throw std::invalid_argument(
-                        "default_context_length must be a positive bounded integer: " + name);
-                }
-                const auto details = entry.value("details", json::object());
-                if (!details.is_object())
-                    throw std::invalid_argument("Model details must be an object: " + name);
-                const bool think = details.value("think", false);
-                const bool toggleable = details.value("think_toggleable", false);
-                const auto limit = *readInstalledContextLimit(dir, true);
-                const auto capacity = planNpuContext(params, limit).RequestCapacity();
-                result.push_back({name, dir, think && !toggleable, think || toggleable,
-                                  entry.value("tools", false), capacity,
-                                  std::min(defaultOverride.value_or(requested), capacity), limit,
-                                  library / "cache" / "openvino" / name, params});
+        for (const auto &model : catalog.Entries) {
+            const auto &name = model.Name;
+            const auto &entry = model.Metadata;
+            const auto dir = modelsDir / name;
+            if (!std::filesystem::exists(dir)) continue;
+            if (const auto missing = Model::firstMissingFile(dir, model))
+                throw std::invalid_argument("Installed model file is missing: " + missing->string());
+            const auto &params = entry.at("params");
+            if (!params.is_object() || params.at("NPUW_DEVICES") != "NPU" ||
+                params.at("NPUW_FALLBACK_EXEC") != false || params.contains("CACHE_DIR"))
+                throw std::invalid_argument(
+                    "Model params require NPU only, no fallback or CACHE_DIR: " + name);
+            if (params.contains("MAX_PROMPT_LEN") || params.contains("NPUW_LLM_MAX_PROMPT_LEN"))
+                throw std::invalid_argument(
+                    "Model params cannot override the derived NPU prompt length: " + name);
+            size_t requested;
+            try {
+                if (!entry.contains("default_context_length"))
+                    throw std::invalid_argument("Missing default_context_length");
+                requested = positiveContextLength(entry.at("default_context_length"));
+            } catch (const std::invalid_argument &) {
+                throw std::invalid_argument(
+                    "default_context_length must be a positive bounded integer: " + name);
             }
+            const auto details = entry.value("details", json::object());
+            if (!details.is_object())
+                throw std::invalid_argument("Model details must be an object: " + name);
+            const bool think = details.value("think", false);
+            const bool toggleable = details.value("think_toggleable", false);
+            const auto limit = *readInstalledContextLimit(dir, true);
+            const auto capacity = planNpuContext(params, limit).RequestCapacity();
+            result.push_back({name, dir, think && !toggleable, think || toggleable,
+                              entry.value("tools", false), capacity,
+                              std::min(defaultOverride.value_or(requested), capacity), limit,
+                              library / "cache" / "openvino" / name, params, model.Tag});
         }
         if (result.empty())
             throw std::invalid_argument("No catalog models installed under " + modelsDir.string() +
@@ -184,10 +149,10 @@ namespace Echo::Inference {
     }
 
     std::vector<ModelSpec> readModelCatalog(const std::filesystem::path &filename,
-                                            std::optional<size_t> defaultOverride) {
-        std::ifstream input(filename);
-        if (!input) throw std::invalid_argument("Cannot open model catalog: " + filename.string());
-        return readLibraryModelList(json::parse(input), defaultOverride, modelLibraryRoot());
+                                            std::optional<size_t> defaultOverride,
+                                            const std::filesystem::path &libraryOverride) {
+        const auto document = Model::readManifest(filename);
+        return readLibraryModelList(document, defaultOverride, modelLibraryRoot(libraryOverride));
     }
 
 } // namespace Echo::Inference

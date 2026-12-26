@@ -28,6 +28,7 @@ namespace Echo::Inference {
         size_t ModelContextLength;
         std::filesystem::path CacheDir;
         json Params;
+        std::string Tag{};
 
         NpuContextPlan PlanFor(size_t budget) const;
     };
@@ -46,6 +47,7 @@ namespace Echo::Inference {
                                                 const std::filesystem::path &library);
 
     std::vector<ModelSpec> readModelCatalog(const std::filesystem::path &filename,
-                                            std::optional<size_t> defaultOverride = std::nullopt);
+                                            std::optional<size_t> defaultOverride = std::nullopt,
+                                            const std::filesystem::path &libraryOverride = {});
 
 } // namespace Echo::Inference

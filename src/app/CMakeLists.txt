@@ -5,35 +5,41 @@ endif ()
 echo_warnings(echo_startup)
 
 function(echo_add_app target)
-    add_executable(${target} "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/main.cpp" ${ARGN})
-    target_link_libraries(${target} PRIVATE echo_http_server echo_inference echo_startup)
+    add_executable(${target}
+        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/main.cpp"
+        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/model_list.cpp"
+        ${ARGN})
+    target_link_libraries(${target} PRIVATE echo_http_server echo_inference echo_startup echo_model_catalog)
+    target_compile_definitions(${target} PRIVATE ECHO_VERSION="${PROJECT_VERSION}")
     if (WIN32)
         target_compile_definitions(${target} PRIVATE _WIN32_WINNT=0x0A00 NOMINMAX WIN32_LEAN_AND_MEAN)
+        target_link_libraries(${target} PRIVATE echo_pull)
     endif ()
     echo_warnings(${target})
 endfunction()
 
-echo_add_app(echo_server)
+echo_add_app(elm)
 
 if (WIN32)
     enable_language(RC)
-    configure_file(echo_server.rc.in echo_server.rc @ONLY)
-    target_sources(echo_server PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/echo_server.rc")
+    configure_file(elm.rc.in elm.rc @ONLY)
+    target_sources(elm PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/elm.rc")
 endif ()
 
 add_custom_target(
-    echo_server_resources
-    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:echo_server>"
+    elm_resources
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:elm>"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${PROJECT_SOURCE_DIR}/model_list.json"
-        "$<TARGET_FILE_DIR:echo_server>"
+        "${PROJECT_SOURCE_DIR}/model_info.json"
+        "$<TARGET_FILE_DIR:elm>"
     VERBATIM
 )
-add_dependencies(echo_server echo_server_resources)
+add_dependencies(elm elm_resources)
 
 if (ECHO_WITH_OPENVINO)
-    target_compile_definitions(echo_server PRIVATE ECHO_WITH_OPENVINO=1)
-    target_link_libraries(echo_server PRIVATE echo_openvino)
+    target_compile_definitions(elm PRIVATE ECHO_WITH_OPENVINO=1)
+    target_link_libraries(elm PRIVATE echo_openvino)
 
     if (WIN32)
         get_target_property(genai_release_dll openvino::genai IMPORTED_LOCATION_RELEASE)
@@ -48,17 +54,17 @@ if (ECHO_WITH_OPENVINO)
         endif ()
 
         add_custom_command(
-            TARGET echo_server_resources POST_BUILD
+            TARGET elm_resources POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 ${genai_dlls}
                 ${tbb_dlls}
-                "$<TARGET_FILE_DIR:echo_server>"
+                "$<TARGET_FILE_DIR:elm>"
             VERBATIM
         )
         install(FILES ${genai_dlls} ${tbb_dlls} DESTINATION bin)
     endif ()
 endif ()
 
-install(TARGETS echo_server RUNTIME DESTINATION bin)
-install(FILES "${PROJECT_SOURCE_DIR}/model_list.json" DESTINATION bin)
-install(FILES "${PROJECT_SOURCE_DIR}/model_info.json" DESTINATION .)
+install(TARGETS elm RUNTIME DESTINATION bin)
+install(FILES "${PROJECT_SOURCE_DIR}/model_list.json" "${PROJECT_SOURCE_DIR}/model_info.json"
+    DESTINATION bin)

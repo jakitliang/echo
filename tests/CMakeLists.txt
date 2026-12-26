@@ -41,6 +41,14 @@ if (Python3_Interpreter_FOUND)
             $<TARGET_FILE:echo_transport_fixture>
     )
     set_tests_properties(transport PROPERTIES TIMEOUT 90)
+    add_test(NAME model_list COMMAND ${Python3_EXECUTABLE}
+        "${CMAKE_CURRENT_SOURCE_DIR}/list_tests.py" $<TARGET_FILE:elm>)
+    set_tests_properties(model_list PROPERTIES TIMEOUT 60)
+    if (WIN32)
+        add_test(NAME pull COMMAND ${Python3_EXECUTABLE}
+            "${CMAKE_CURRENT_SOURCE_DIR}/pull_tests.py" $<TARGET_FILE:elm>)
+        set_tests_properties(pull PROPERTIES TIMEOUT 60)
+    endif ()
 else ()
     message(STATUS "Python3 not found: transport integration tests are unavailable")
 endif ()

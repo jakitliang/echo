@@ -450,7 +450,7 @@ class CatalogTests(TransportTests):
     catalog_mode = True
 
     def test_legacy_single_model_flags_are_rejected(self):
-        for flag in ("--model-path", "--config", "--supports-thinking", "--model-id"):
+        for flag in ("--config", "--supports-thinking", "--model-id"):
             with self.subTest(flag=flag):
                 result = subprocess.run([EXECUTABLE, "serve", flag, "value"],
                                         capture_output=True, text=True, timeout=5)
@@ -472,7 +472,7 @@ class CatalogTests(TransportTests):
         result = subprocess.run([EXECUTABLE, "--port", "18080"],
                                 capture_output=True, text=True, timeout=5)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Expected 'serve'", result.stderr)
+        self.assertIn("Unknown command: --port", result.stderr)
 
     def test_legacy_catalog_is_rejected(self):
         path = pathlib.Path(self.directory.name) / "legacy.json"
@@ -501,8 +501,13 @@ class CatalogTests(TransportTests):
             with socket.socket() as reservation:
                 reservation.bind(("127.0.0.1", 0))
                 port = reservation.getsockname()[1]
-            args = [executable, "serve", "qwen3-1.7b-npu", "--port", str(port), *flags]
-            with subprocess.Popen(args, cwd=cwd, env=env, stdout=subprocess.DEVNULL,
+            model = "fixture:1" if flags else "qwen3-1.7b-npu"
+            case_env = env
+            if flags:
+                case_env = {**env, "ECHO_MODEL_PATH": "invalid-relative-path"}
+                flags = [*flags, "--model-path", str(root)]
+            args = [executable, "serve", model, "--port", str(port), *flags]
+            with subprocess.Popen(args, cwd=cwd, env=case_env, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL) as server:
                 try:
                     deadline = time.monotonic() + 5
@@ -516,7 +521,7 @@ class CatalogTests(TransportTests):
                             models = {item["id"]: item for item in json.loads(response.read())["data"]}
                             self.assertEqual(models["qwen3-1.7b-npu"]["context_capacity"]["default"], expected)
                             break
-                        except ConnectionRefusedError:
+                        except (ConnectionRefusedError, TimeoutError):
                             if time.monotonic() >= deadline:
                                 self.fail("Native startup did not become ready")
                             time.sleep(0.05)

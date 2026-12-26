@@ -26,7 +26,12 @@ namespace Echo::Inference {
     } // namespace
 #endif
 
-    std::filesystem::path modelLibraryRoot() {
+    std::filesystem::path modelLibraryRoot(const std::filesystem::path &overridePath) {
+        if (!overridePath.empty()) {
+            if (!overridePath.is_absolute())
+                throw std::invalid_argument("--model-path must be an absolute directory");
+            return overridePath.lexically_normal();
+        }
 #ifdef _WIN32
         const auto root = modelLibraryEnvironment(L"ECHO_MODEL_PATH");
         const auto home = modelLibraryEnvironment(L"USERPROFILE");

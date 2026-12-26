@@ -11,5 +11,5 @@
 #include <filesystem>
 
 namespace Echo::Inference {
-    std::filesystem::path modelLibraryRoot();
+    std::filesystem::path modelLibraryRoot(const std::filesystem::path &overridePath = {});
 } // namespace Echo::Inference

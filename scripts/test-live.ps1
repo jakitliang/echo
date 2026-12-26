@@ -18,7 +18,7 @@ $process = Get-Process -Id $connection.OwningProcess
 $preset = (Get-Content -Raw (Join-Path $root 'CMakePresets.json') | ConvertFrom-Json).configurePresets |
     Where-Object name -eq 'windows-release'
 $build = $preset.binaryDir.Replace('${sourceDir}', $root)
-if ([IO.Path]::GetFullPath($process.Path) -ne [IO.Path]::GetFullPath((Join-Path $build 'Release\echo_server.exe'))) {
+if ([IO.Path]::GetFullPath($process.Path) -ne [IO.Path]::GetFullPath((Join-Path $build 'Release\elm.exe'))) {
     throw 'Port belongs to a different executable.'
 }
 $modules = @($process.Modules | Where-Object { $_.ModuleName -match 'openvino|tbb' } |

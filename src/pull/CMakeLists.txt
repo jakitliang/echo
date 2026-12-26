@@ -1,0 +1,5 @@
+add_library(echo_pull STATIC model_pull.cpp windows.cpp)
+target_include_directories(echo_pull PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(echo_pull PRIVATE echo_model_catalog bcrypt winhttp)
+target_compile_definitions(echo_pull PRIVATE _WIN32_WINNT=0x0A00 NOMINMAX WIN32_LEAN_AND_MEAN)
+echo_warnings(echo_pull)

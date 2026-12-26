@@ -8,7 +8,7 @@ add_library(
     model_library.cpp
     npu_context.cpp
 )
-target_link_libraries(echo_model PUBLIC echo_inference_types)
+target_link_libraries(echo_model PUBLIC echo_inference_types PRIVATE echo_model_catalog)
 echo_warnings(echo_model)
 
 add_library(echo_inference STATIC generation.cpp)

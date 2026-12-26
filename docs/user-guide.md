@@ -4,13 +4,43 @@ English | [简体中文](./user-guide_zh.md)
 
 ## Install
 
-You need Windows x64, a supported Intel NPU, and its driver. Extract the entire Windows ZIP to a folder of your choice. Do not move `echo_server.exe` out of `bin`: it looks for `model_list.json` and the runtime DLLs next to the executable. No installer, separate OpenVINO SDK, or global `PATH` change is required.
+You need Windows x64, a supported Intel NPU, and its driver to run inference. Extract the entire Windows ZIP to a folder of your choice. Do not move `elm.exe` out of `bin`: it looks for the model manifests and runtime DLLs next to the executable. No installer, separate OpenVINO SDK, or global `PATH` change is required.
 
-To check the application version, right-click `echo_server.exe` and open **Properties → Details**.
+To check the application version, run `.\bin\elm.exe --version` from the extracted folder or right-click `elm.exe` and open **Properties → Details**.
 
 ## Model library
 
-The ZIP does not include model weights. Obtain a matching OpenVINO export and keep all its original model and tokenizer files together. The default library is `%USERPROFILE%\.elm`, with one directory per model under `models`:
+Use `list` to see catalog models and their local status:
+
+```powershell
+.\bin\elm.exe list
+.\bin\elm.exe list --filter installed
+.\bin\elm.exe list --filter not-installed --json
+```
+
+The default filter is `all`. `list` shows the pull tag and the model ID used by `serve`. `installed` means all required files are present; `incomplete` means an entry exists locally but is missing required files or is not a directory. `not-installed` filtering includes incomplete installations. The command does not verify hashes, contact the network, or start inference.
+
+The ZIP does not include weights. On Windows, `pull` downloads a fixed public Hugging Face revision and verifies its files before installing it. You do not need a Hugging Face account, Git, Python, or an NPU to download a model.
+
+```powershell
+.\bin\elm.exe pull lfm2.5:1.2b --dry-run
+.\bin\elm.exe pull lfm2.5:1.2b
+.\bin\elm.exe serve lfm2.5:1.2b
+```
+
+`--dry-run` shows the destination and maximum download size without writing files or contacting the network. If a download is interrupted, rerun the same command to resume where supported. `pull` does not overwrite an existing directory that fails verification. For manually installed models, keep all original files from a matching OpenVINO export together.
+
+Use `check` to report missing files, size mismatches and hash mismatches offline. It returns a nonzero exit code if verification fails. To repair a pinned model, stop Echo first and run:
+
+```powershell
+.\bin\elm.exe check lfm2.5:1.2b
+.\bin\elm.exe pull lfm2.5:1.2b --repair --dry-run
+.\bin\elm.exe pull lfm2.5:1.2b --repair --quiet
+```
+
+Repair stages and verifies all needed replacements before applying them file by file. It leaves valid files and unrelated files in place. `--quiet` hides download progress but keeps the result, errors, and any dry-run plan.
+
+The default library is `%USERPROFILE%\.elm`, with one directory per model under `models`:
 
 ```text
 %USERPROFILE%\.elm\
@@ -23,11 +53,14 @@ The ZIP does not include model weights. Obtain a matching OpenVINO export and ke
       ... remaining export files ...
 ```
 
-| Model ID | Model | Notes |
+| Pull tag | Model ID | Notes |
 | --- | --- | --- |
-| `qwen3-4b-npu` | Qwen3-4B | Default; thinking can be toggled; supports tool calls |
-| `qwen3-1.7b-npu` | Qwen3-1.7B | Thinking can be toggled; supports tool calls |
-| `lfm2.5-1.2b-npu` | LFM2.5-1.2B | No thinking toggle or tool calls |
+| [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | Default; thinking can be toggled; supports tool calls |
+| [`qwen3:1.7b`](https://huggingface.co/jakitliang/Echo-Qwen3-1.7B-NPU) | `qwen3-1.7b-npu` | Thinking can be toggled; supports tool calls |
+| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | No thinking toggle or tool calls |
+| [`lfm3:1.7b`](https://huggingface.co/OpenVINO/LFM3-1.7B-int4-gq-ov/tree/7ab4d0a54439ccff70678e374e517cb3880b0de6) | `lfm3-1.7b-npu` | Intel OpenVINO LFM3 INT4; thinking can be toggled; no tool calls in Echo |
+
+`pull` also accepts the model ID. See the linked model repositories for the models' license terms.
 
 See `bin\model_list.json` in the ZIP for the full list of required files. Models that have no directory are not listed; if a model directory exists but is incomplete, startup reports the missing files.
 
@@ -41,6 +74,8 @@ Both variables are optional. Echo reads them at startup.
 | --- | --- | --- |
 | `ECHO_MODEL_PATH` | Absolute path to the model library root. Use the directory **above** `models`, not `models` itself or an individual model directory. | Uses `%USERPROFILE%\.elm`. |
 | `ECHO_CONTEXT_LENGTH` | Default context budget in tokens, covering input plus maximum output. Use a positive integer; the model's effective capacity still applies. | Uses the model's `default_context_length` in the catalog. |
+
+For a single invocation, `--model-path DIR` takes priority over `ECHO_MODEL_PATH` for `list`, `pull`, `check`, and `serve`. Pass the absolute library root, not an individual model directory. This flag does not change where Echo reads the catalog.
 
 To set these for the current PowerShell session and any Echo instance started from it:
 
@@ -65,13 +100,13 @@ After saving, open a new terminal and start Echo again. A running server does no
 From the extracted ZIP directory, run:
 
 ```powershell
-.\bin\echo_server.exe serve
+.\bin\elm.exe serve
 ```
 
 To choose a different installed startup model and port:
 
 ```powershell
-.\bin\echo_server.exe serve qwen3-1.7b-npu --port 18081
+.\bin\elm.exe serve qwen3-1.7b-npu --port 18081
 ```
 
 Echo listens on `127.0.0.1:18080` by default. The first load can take longer while OpenVINO compiles the model. Leave the server terminal open; press **Ctrl+C** to stop it.

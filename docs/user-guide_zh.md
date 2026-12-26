@@ -4,13 +4,43 @@
 
 ## 安装
 
-需要 Windows x64、受支持的 Intel NPU 和已安装的驱动。将整个 Windows ZIP 解压到任意目录。不要单独移动 `bin` 里的 `echo_server.exe`：它会从同一目录读取 `model_list.json` 和运行库 DLL。无需安装器、单独安装 OpenVINO SDK 或修改全局 `PATH`。
+运行推理需要 Windows x64、受支持的 Intel NPU 和已安装的驱动。将整个 Windows ZIP 解压到任意目录。不要单独移动 `bin` 里的 `elm.exe`：它会从同一目录读取模型清单和运行库 DLL。无需安装器、单独安装 OpenVINO SDK 或修改全局 `PATH`。
 
-如需查看程序版本，右键单击 `echo_server.exe`，打开 **属性 → 详细信息**。
+如需查看程序版本，在解压目录运行 `.\bin\elm.exe --version`，或右键单击 `elm.exe` 并打开 **属性 → 详细信息**。
 
 ## 模型库
 
-ZIP 不含模型权重。请准备匹配的 OpenVINO 导出，保留完整的原始模型和分词器文件。默认模型库是 `%USERPROFILE%\.elm`，每个模型放在 `models` 下的独立目录：
+用 `list` 查看清单中的模型及其本地状态：
+
+```powershell
+.\bin\elm.exe list
+.\bin\elm.exe list --filter installed
+.\bin\elm.exe list --filter not-installed --json
+```
+
+默认筛选条件为 `all`。列表同时显示 `pull` 用的标签和 `serve` 用的模型 ID。`installed` 表示所需文件齐全；如果本地路径已存在但缺文件或不是目录，则显示 `incomplete`，也会出现在 `not-installed` 筛选结果中。列表命令不校验哈希、不联网，也不启动推理。
+
+ZIP 不含模型权重。在 Windows 上，`pull` 从 Hugging Face 下载固定公开版本，校验文件后再安装。下载不需要 Hugging Face 账号、Git、Python 或 NPU。
+
+```powershell
+.\bin\elm.exe pull lfm2.5:1.2b --dry-run
+.\bin\elm.exe pull lfm2.5:1.2b
+.\bin\elm.exe serve lfm2.5:1.2b
+```
+
+`--dry-run` 不联网、不写文件，只显示目标目录和预计下载量上限。下载中断后，重新运行同一命令即可尝试续传。`pull` 不会覆盖校验不匹配的已有目录。手动安装时，请使用匹配的 OpenVINO 导出，并保留完整的原始文件。
+
+`check` 会离线报告缺失文件、大小不符和哈希不符；校验失败时返回非零退出码。要修复固定版本的模型，请先停止 Echo 服务，再运行：
+
+```powershell
+.\bin\elm.exe check lfm2.5:1.2b
+.\bin\elm.exe pull lfm2.5:1.2b --repair --dry-run
+.\bin\elm.exe pull lfm2.5:1.2b --repair --quiet
+```
+
+修复会先暂存并校验所有需要替换的文件，再逐个替换；正确文件和无关文件保持不动。`--quiet` 隐藏下载进度，但保留结果、错误和预览计划。
+
+默认模型库是 `%USERPROFILE%\.elm`，每个模型放在 `models` 下的独立目录：
 
 ```text
 %USERPROFILE%\.elm\
@@ -23,11 +53,14 @@ ZIP 不含模型权重。请准备匹配的 OpenVINO 导出，保留完整的原
       ... 其余导出文件 ...
 ```
 
-| 模型 ID | 模型 | 说明 |
+| 下载标签 | 模型 ID | 说明 |
 | --- | --- | --- |
-| `qwen3-4b-npu` | Qwen3-4B | 默认模型；可切换思考模式，支持工具调用 |
-| `qwen3-1.7b-npu` | Qwen3-1.7B | 可切换思考模式，支持工具调用 |
-| `lfm2.5-1.2b-npu` | LFM2.5-1.2B | 不支持切换思考模式或工具调用 |
+| [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | 默认模型；可切换思考模式，支持工具调用 |
+| [`qwen3:1.7b`](https://huggingface.co/jakitliang/Echo-Qwen3-1.7B-NPU) | `qwen3-1.7b-npu` | 可切换思考模式，支持工具调用 |
+| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | 不支持切换思考模式或工具调用 |
+| [`lfm3:1.7b`](https://huggingface.co/OpenVINO/LFM3-1.7B-int4-gq-ov/tree/7ab4d0a54439ccff70678e374e517cb3880b0de6) | `lfm3-1.7b-npu` | Intel OpenVINO 官方 INT4；可切换思考模式，Echo 暂不支持工具调用 |
+
+`pull` 也接受模型 ID。各模型的许可条款见上表链接的模型仓库。
 
 随包的 `bin\model_list.json` 列出了每个模型所需的文件。没有对应目录的模型不会出现在列表里；如果目录已存在但文件不全，启动时会报错。
 
@@ -41,6 +74,8 @@ ZIP 不含模型权重。请准备匹配的 OpenVINO 导出，保留完整的原
 | --- | --- | --- |
 | `ECHO_MODEL_PATH` | 模型库根目录。填 `models` **上一级目录**的绝对路径，不要填到 `models` 或单个模型目录。 | 使用 `%USERPROFILE%\.elm`。 |
 | `ECHO_CONTEXT_LENGTH` | 默认上下文 token 配额，须为正整数，包含输入和最大输出，并受模型有效容量限制。 | 使用模型清单里的 `default_context_length`。 |
+
+`list`、`pull`、`check` 和 `serve` 都可以用 `--model-path DIR` 临时指定模型库，其优先级高于 `ECHO_MODEL_PATH`。请传入模型库根目录的绝对路径，而不是单个模型目录。这个参数不改变清单的查找位置。
 
 仅对当前 PowerShell 和从它启动的 Echo 生效：
 
@@ -65,13 +100,13 @@ $env:ECHO_CONTEXT_LENGTH = '16384'
 在解压目录运行：
 
 ```powershell
-.\bin\echo_server.exe serve
+.\bin\elm.exe serve
 ```
 
 如需指定另一个已安装的启动模型和端口：
 
 ```powershell
-.\bin\echo_server.exe serve qwen3-1.7b-npu --port 18081
+.\bin\elm.exe serve qwen3-1.7b-npu --port 18081
 ```
 
 服务默认监听 `127.0.0.1:18080`。首次加载时，OpenVINO 可能需要花一些时间编译模型。使用期间保持服务窗口开启，按 **Ctrl+C** 停止。

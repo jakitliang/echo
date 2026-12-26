@@ -227,5 +227,83 @@
             "size": 508,
             "path": "tokenizer_config.json"
         }
+    ],
+    "lfm3:1.7b": [
+        {
+            "type": "file",
+            "oid": "d0747b8b5fc99eaecfe02a04eefcff75eb181334",
+            "size": 12129,
+            "path": "chat_template.jinja"
+        },
+        {
+            "type": "file",
+            "oid": "adee2ee571614e5928551a3af567a24e319d5dd2",
+            "size": 1482,
+            "path": "config.json"
+        },
+        {
+            "type": "file",
+            "oid": "254ba2766703d4aa02bf655e32c469689d489a17",
+            "size": 328,
+            "path": "generation_config.json"
+        },
+        {
+            "type": "file",
+            "oid": "87f0413999939a32ff76cc6265d20f0659074c93",
+            "size": 1804752,
+            "path": "openvino_detokenizer.bin"
+        },
+        {
+            "type": "file",
+            "oid": "db68011d9e1482f82e0be63e87be51d40d0de369",
+            "size": 21679,
+            "path": "openvino_detokenizer.xml"
+        },
+        {
+            "type": "file",
+            "lfs": {
+                "oid": "3d53f024c97614e3ca331539e0716323a81efc6e627b0e0baa1c3e83e3e9ce72",
+                "size": 1019646408,
+                "pointerSize": 135
+            },
+            "oid": "321e4740563a0a65359a495dc437248bd1a6829c",
+            "size": 1019646408,
+            "path": "openvino_model.bin"
+        },
+        {
+            "type": "file",
+            "oid": "54beaa9a3586bb808ccbcb0ded60b5776113cb8d",
+            "size": 2346993,
+            "path": "openvino_model.xml"
+        },
+        {
+            "type": "file",
+            "oid": "97de535c2f71d811fd007b58a5d860bf28ba3993",
+            "size": 8625504,
+            "path": "openvino_tokenizer.bin"
+        },
+        {
+            "type": "file",
+            "oid": "6ec0138dd6961a221208ff443ef276235864374b",
+            "size": 39195,
+            "path": "openvino_tokenizer.xml"
+        },
+        {
+            "type": "file",
+            "lfs": {
+                "oid": "41927bd314d17d7d7fadb44e10cd0919f7b71528d7741596d8cbd15c6945ec44",
+                "size": 17908634,
+                "pointerSize": 133
+            },
+            "oid": "e1d790a4dafc1b53d7d72b428b3e2be99c989e1f",
+            "size": 17908634,
+            "path": "tokenizer.json"
+        },
+        {
+            "type": "file",
+            "oid": "aed9ef7db33b96e794f1fcb4df16acdbb8a3a724",
+            "size": 1859,
+            "path": "tokenizer_config.json"
+        }
     ]
 }

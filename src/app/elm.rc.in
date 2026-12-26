@@ -18,9 +18,9 @@ BEGIN
             VALUE "CompanyName", "Jakit Liang"
             VALUE "FileDescription", "Local chat server for Intel NPUs"
             VALUE "FileVersion", "@PROJECT_VERSION@"
-            VALUE "InternalName", "echo_server"
+            VALUE "InternalName", "elm"
             VALUE "LegalCopyright", "Copyright (c) 2026 Jakit. All rights reserved."
-            VALUE "OriginalFilename", "echo_server.exe"
+            VALUE "OriginalFilename", "elm.exe"
             VALUE "ProductName", "@PROJECT_NAME@"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         END
