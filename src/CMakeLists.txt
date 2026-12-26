@@ -1,0 +1,5 @@
+add_subdirectory(core)
+add_subdirectory(inference)
+add_subdirectory(protocol)
+add_subdirectory(server)
+add_subdirectory(app)

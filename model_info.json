@@ -1,0 +1,231 @@
+{
+    "qwen3:4b": [
+        {
+            "type": "file",
+            "oid": "b11e13ef0c59aa4b052a74de766e263c5b9332ec",
+            "size": 4256,
+            "path": "chat_template.jinja"
+        },
+        {
+            "type": "file",
+            "oid": "50348ba16c0f7105b12a9af96581959d95ddea4e",
+            "size": 1663,
+            "path": "config.json"
+        },
+        {
+            "type": "file",
+            "oid": "9dab73df951e23e6921145ff107f9befa64663fa",
+            "size": 226,
+            "path": "generation_config.json"
+        },
+        {
+            "type": "file",
+            "oid": "3b3454feb05cc699a96b8b463b56698fa326b683",
+            "size": 2189717,
+            "path": "openvino_detokenizer.bin"
+        },
+        {
+            "type": "file",
+            "oid": "cde6825d2dd24e6f2d6d894ec5641aa4fccc5079",
+            "size": 11898,
+            "path": "openvino_detokenizer.xml"
+        },
+        {
+            "type": "file",
+            "lfs": {
+                "oid": "f1ba5ad3e746749f71086f5ed0f87afa895deb4a4f52e3a3c11878a240623128",
+                "size": 2263625445,
+                "pointerSize": 135
+            },
+            "oid": "8623ef7093f65fc3307e2eafa0420a91ce929980",
+            "size": 2263625445,
+            "path": "openvino_model.bin"
+        },
+        {
+            "type": "file",
+            "oid": "684e0812057615d7c7bda24f17e59ac3a20afad8",
+            "size": 3561458,
+            "path": "openvino_model.xml"
+        },
+        {
+            "type": "file",
+            "oid": "52187e4effa49c3257b61474fd3c7347b1d9d5da",
+            "size": 5588840,
+            "path": "openvino_tokenizer.bin"
+        },
+        {
+            "type": "file",
+            "oid": "3ee35c2abc5ef3b63393910b59907179506b4852",
+            "size": 31082,
+            "path": "openvino_tokenizer.xml"
+        },
+        {
+            "type": "file",
+            "lfs": {
+                "oid": "be75606093db2094d7cd20f3c2f385c212750648bd6ea4fb2bf507a6a4c55506",
+                "size": 11422650,
+                "pointerSize": 133
+            },
+            "oid": "c7afbed2efcdf019f88ab0572ec29d3bf595dfe2",
+            "size": 11422650,
+            "path": "tokenizer.json"
+        },
+        {
+            "type": "file",
+            "oid": "a8f5ccbd92421cfa8fdc5fb4746ce516b520126e",
+            "size": 693,
+            "path": "tokenizer_config.json"
+        }
+    ],
+    "qwen3:1.7b": [
+        {
+            "type": "file",
+            "oid": "b11e13ef0c59aa4b052a74de766e263c5b9332ec",
+            "size": 4256,
+            "path": "chat_template.jinja"
+        },
+        {
+            "type": "file",
+            "oid": "df997417bf9a1ba9758102447b4340832ee535e8",
+            "size": 1479,
+            "path": "config.json"
+        },
+        {
+            "type": "file",
+            "oid": "9dab73df951e23e6921145ff107f9befa64663fa",
+            "size": 226,
+            "path": "generation_config.json"
+        },
+        {
+            "type": "file",
+            "oid": "3b3454feb05cc699a96b8b463b56698fa326b683",
+            "size": 2189717,
+            "path": "openvino_detokenizer.bin"
+        },
+        {
+            "type": "file",
+            "oid": "b2d2cd651324425983d9b8b7fcf6bd9177b62332",
+            "size": 11898,
+            "path": "openvino_detokenizer.xml"
+        },
+        {
+            "type": "file",
+            "lfs": {
+                "oid": "6e8c4106c4f42251f29057fe26550ab61cd6604956373a846b37ff34fa4d1dbf",
+                "size": 1038780109,
+                "pointerSize": 135
+            },
+            "oid": "2b0819f8fe10578c3c8dc85d82dcc357b9f06960",
+            "size": 1038780109,
+            "path": "openvino_model.bin"
+        },
+        {
+            "type": "file",
+            "oid": "aa3bb0f4c19bf6aa7bb93a3036a2317559d48bb4",
+            "size": 2783345,
+            "path": "openvino_model.xml"
+        },
+        {
+            "type": "file",
+            "oid": "52187e4effa49c3257b61474fd3c7347b1d9d5da",
+            "size": 5588840,
+            "path": "openvino_tokenizer.bin"
+        },
+        {
+            "type": "file",
+            "oid": "fe727ab61fc8e2382caf46418c8b8a72c2eb7128",
+            "size": 31082,
+            "path": "openvino_tokenizer.xml"
+        },
+        {
+            "type": "file",
+            "lfs": {
+                "oid": "be75606093db2094d7cd20f3c2f385c212750648bd6ea4fb2bf507a6a4c55506",
+                "size": 11422650,
+                "pointerSize": 133
+            },
+            "oid": "c7afbed2efcdf019f88ab0572ec29d3bf595dfe2",
+            "size": 11422650,
+            "path": "tokenizer.json"
+        },
+        {
+            "type": "file",
+            "oid": "a8f5ccbd92421cfa8fdc5fb4746ce516b520126e",
+            "size": 693,
+            "path": "tokenizer_config.json"
+        }
+    ],
+    "lfm2.5:1.2b": [
+        {
+            "type": "file",
+            "oid": "4bba41b1eea86b9f3725ca30a89bb4656e17e25a",
+            "size": 5487,
+            "path": "chat_template.jinja"
+        },
+        {
+            "type": "file",
+            "oid": "a00e3af9e683143e17917582ae159502a570fc92",
+            "size": 1372,
+            "path": "config.json"
+        },
+        {
+            "type": "file",
+            "oid": "601c784e20dfb513961923d3e78f1c55186346fc",
+            "size": 138,
+            "path": "generation_config.json"
+        },
+        {
+            "type": "file",
+            "oid": "3f84e4b1d3d6e97f4aeeb566d8018b43a863cb0d",
+            "size": 911403,
+            "path": "openvino_detokenizer.bin"
+        },
+        {
+            "type": "file",
+            "oid": "24d225b208f4cf84327c5dc123cd9d77aea4d6df",
+            "size": 14692,
+            "path": "openvino_detokenizer.xml"
+        },
+        {
+            "type": "file",
+            "lfs": {
+                "oid": "7a934a3c5b4fca9e59fa5e046df4f2edd7ff83cf5242f30debedde9ca1cc59f7",
+                "size": 668995054,
+                "pointerSize": 134
+            },
+            "oid": "33931990a9a9e52a42756ee0d2eedccec8c51cac",
+            "size": 668995054,
+            "path": "openvino_model.bin"
+        },
+        {
+            "type": "file",
+            "oid": "16a9dafc91feeaaac21ed0eecc8237fef0bea229",
+            "size": 1408725,
+            "path": "openvino_model.xml"
+        },
+        {
+            "type": "file",
+            "oid": "8d0be3e54069e9c98e5ea0fcfe0acbdefeb64061",
+            "size": 2339643,
+            "path": "openvino_tokenizer.bin"
+        },
+        {
+            "type": "file",
+            "oid": "2dafa1b470d073398ee7f9e199494f6c29e6b43a",
+            "size": 33703,
+            "path": "openvino_tokenizer.xml"
+        },
+        {
+            "type": "file",
+            "oid": "2e27bba0b0505b2b2124fa9225c9b5dda7531474",
+            "size": 4733389,
+            "path": "tokenizer.json"
+        },
+        {
+            "type": "file",
+            "oid": "bea9ca0c8ff8008abc3399199260f53225e422d4",
+            "size": 508,
+            "path": "tokenizer_config.json"
+        }
+    ]
+}

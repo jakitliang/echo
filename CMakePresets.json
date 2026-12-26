@@ -1,0 +1,48 @@
+{
+  "version": 5,
+  "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "windows-release",
+      "displayName": "Windows x64 Release",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/out/build/windows-release-2026.5.1",
+      "cacheVariables": {
+        "ECHO_WITH_OPENVINO": "ON",
+        "FETCHCONTENT_SOURCE_DIR_BOOST": "${sourceDir}/deps/boost-headers",
+        "FETCHCONTENT_SOURCE_DIR_JSON": "${sourceDir}/deps/json-src",
+        "OpenVINOGenAI_DIR": "${sourceDir}/deps/official-genai/openvino_genai_windows_2026.5.1.0_x86_64/runtime/cmake",
+        "OpenVINO_DIR": "${sourceDir}/deps/official-genai/openvino_genai_windows_2026.5.1.0_x86_64/runtime/cmake"
+      }
+    },
+    {
+      "name": "core-only",
+      "displayName": "Protocol and core tests without inference SDK",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/build/core-only",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ECHO_WITH_OPENVINO": "OFF",
+        "ECHO_BUILD_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows-release", "configurePreset": "windows-release", "configuration": "Release" },
+    { "name": "core-only", "configurePreset": "core-only" }
+  ],
+  "testPresets": [
+    {
+      "name": "windows-release",
+      "configurePreset": "windows-release",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "core-only",
+      "configurePreset": "core-only",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}

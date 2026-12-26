@@ -1,0 +1,71 @@
+{
+    "model_path": "models",
+    "models": {
+        "qwen3": {
+            "4b": {
+                "name": "qwen3-4b-npu",
+                "tools": true,
+                "default_context_length": 32768,
+                "params": {
+                    "NPUW_DEVICES": "NPU",
+                    "NPUW_FALLBACK_EXEC": false,
+                    "NPUW_ATTN_HFA_FUSED": false,
+                    "MIN_RESPONSE_LEN": 0,
+                    "PREFILL_HINT": "DYNAMIC",
+                    "NPUW_LLM_PREFILL_CHUNK_SIZE": 128,
+                    "NPUW_LLM_PREFILL_ATTENTION_HINT": "HFA",
+                    "NPUW_LLM_GENERATE_PYRAMID": true,
+                    "NPUW_LLM_ENABLE_PREFIX_CACHING": true,
+                    "NPUW_LLM_PREFIX_CACHING_MAX_NUM_BLOCKS": 64,
+                    "COMPILATION_NUM_THREADS": 1
+                },
+                "files": ["config.json", "generation_config.json", "chat_template.jinja", "tokenizer.json", "tokenizer_config.json", "openvino_model.xml", "openvino_model.bin", "openvino_tokenizer.xml", "openvino_tokenizer.bin", "openvino_detokenizer.xml", "openvino_detokenizer.bin"],
+                "details": {"format": "OpenVINO IR", "family": "qwen3", "think": true, "think_toggleable": true, "parameter_size": "4B"},
+                "label": ["reasoning", "tool-calling"]
+            },
+            "1.7b": {
+                "name": "qwen3-1.7b-npu",
+                "tools": true,
+                "default_context_length": 32768,
+                "params": {
+                    "NPUW_DEVICES": "NPU",
+                    "NPUW_FALLBACK_EXEC": false,
+                    "NPUW_ATTN_HFA_FUSED": false,
+                    "MIN_RESPONSE_LEN": 0,
+                    "PREFILL_HINT": "DYNAMIC",
+                    "NPUW_LLM_PREFILL_CHUNK_SIZE": 128,
+                    "NPUW_LLM_PREFILL_ATTENTION_HINT": "HFA",
+                    "NPUW_LLM_GENERATE_PYRAMID": true,
+                    "NPUW_LLM_ENABLE_PREFIX_CACHING": true,
+                    "NPUW_LLM_PREFIX_CACHING_MAX_NUM_BLOCKS": 8,
+                    "COMPILATION_NUM_THREADS": 1
+                },
+                "files": ["config.json", "generation_config.json", "chat_template.jinja", "tokenizer.json", "tokenizer_config.json", "openvino_model.xml", "openvino_model.bin", "openvino_tokenizer.xml", "openvino_tokenizer.bin", "openvino_detokenizer.xml", "openvino_detokenizer.bin"],
+                "details": {"format": "OpenVINO IR", "family": "qwen3", "think": true, "think_toggleable": true, "parameter_size": "1.7B"},
+                "label": ["reasoning", "tool-calling"]
+            }
+        },
+        "lfm2.5": {
+            "1.2b": {
+                "name": "lfm2.5-1.2b-npu",
+                "tools": false,
+                "default_context_length": 32768,
+                "params": {
+                    "NPUW_DEVICES": "NPU",
+                    "NPUW_FALLBACK_EXEC": false,
+                    "NPUW_ATTN_HFA_FUSED": false,
+                    "MIN_RESPONSE_LEN": 0,
+                    "PREFILL_HINT": "DYNAMIC",
+                    "NPUW_LLM_PREFILL_CHUNK_SIZE": 128,
+                    "NPUW_LLM_PREFILL_ATTENTION_HINT": "HFA",
+                    "NPUW_LLM_GENERATE_PYRAMID": true,
+                    "NPUW_LLM_ENABLE_PREFIX_CACHING": false,
+                    "NPUW_LLM_PREFIX_CACHING_MAX_NUM_BLOCKS": 8,
+                    "COMPILATION_NUM_THREADS": 1
+                },
+                "files": ["config.json", "generation_config.json", "chat_template.jinja", "tokenizer.json", "tokenizer_config.json", "openvino_model.xml", "openvino_model.bin", "openvino_tokenizer.xml", "openvino_tokenizer.bin", "openvino_detokenizer.xml", "openvino_detokenizer.bin"],
+                "details": {"format": "OpenVINO IR", "family": "lfm2.5", "think": false, "think_toggleable": false, "parameter_size": "1.2B"}
+            }
+        }
+    }
+}

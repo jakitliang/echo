@@ -1,0 +1,11 @@
+/out/
+/build/
+/data/
+/vendor/
+/vcpkg_installed/
+/CMakeUserPresets.json
+/.vs/
+*.user/build*/
+/deps/
+/data/
+*.user

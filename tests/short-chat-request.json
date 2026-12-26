@@ -1,0 +1,11 @@
+{
+    "model": "qwen3-4b-npu",
+    "messages": [
+        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "user", "content": "晚上好"}
+    ],
+    "stream": true,
+    "tools": [],
+    "max_tokens": 128,
+    "chat_template_kwargs": {"enable_thinking": false}
+}
