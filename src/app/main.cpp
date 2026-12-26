@@ -37,6 +37,7 @@ namespace {
 
     constexpr auto defaultModelId = "qwen3-4b-npu";
     constexpr unsigned short defaultPort = 18080;
+    constexpr auto contextLengthEnv = "ECHO_CONTEXT_LENGTH";
 
     struct Options {
         std::string ModelsFile;
@@ -59,14 +60,14 @@ namespace {
     std::optional<size_t> environmentDefaultContext() {
 #ifdef _WIN32
         char *value = nullptr;
-        const auto status = _dupenv_s(&value, nullptr, "ECHO_CONTENT_LENGTH");
+        const auto status = _dupenv_s(&value, nullptr, contextLengthEnv);
         const std::unique_ptr<char, decltype(&std::free)> owner(value, &std::free);
-        if (status != 0) throw std::runtime_error("Cannot read ECHO_CONTENT_LENGTH");
+        if (status != 0) throw std::runtime_error(std::string("Cannot read ") + contextLengthEnv);
 #else
-        const auto *value = std::getenv("ECHO_CONTENT_LENGTH");
+        const auto *value = std::getenv(contextLengthEnv);
 #endif
         if (!value) return std::nullopt;
-        return parseDefaultContext(value, "ECHO_CONTENT_LENGTH");
+        return parseDefaultContext(value, contextLengthEnv);
     }
 #endif
 
@@ -126,7 +127,9 @@ int main(int argc, char **argv) {
                 << defaultModelId
                 << ")\n"
                    "  --models-file FILE  Override the executable-relative model catalog\n"
-                   "  --default-context TOKENS  Override ECHO_CONTENT_LENGTH and the catalog context default\n"
+                   "  --default-context TOKENS  Override "
+                << contextLengthEnv
+                << " and the catalog context default\n"
                    "  --port PORT       127.0.0.1 TCP port (default: "
                 << defaultPort
                 << ")\n"

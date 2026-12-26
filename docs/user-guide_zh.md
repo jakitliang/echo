@@ -38,13 +38,13 @@ ZIP 不含模型权重。请准备匹配的 OpenVINO 导出，保留完整的原
 | 变量 | 用途 | 未设置时 |
 | --- | --- | --- |
 | `ECHO_MODEL_PATH` | 模型库根目录。填 `models` **上一级目录**的绝对路径，不要填到 `models` 或单个模型目录。 | 使用 `%USERPROFILE%\.elm`。 |
-| `ECHO_CONTENT_LENGTH` | 默认上下文 token 配额，须为正整数，包含输入和最大输出，并受模型有效容量限制。 | 使用模型清单里的 `default_context_length`。 |
+| `ECHO_CONTEXT_LENGTH` | 默认上下文 token 配额，须为正整数，包含输入和最大输出，并受模型有效容量限制。 | 使用模型清单里的 `default_context_length`。 |
 
 仅对当前 PowerShell 和从它启动的 Echo 生效：
 
 ```powershell
 $env:ECHO_MODEL_PATH = 'D:\ModelLibrary'
-$env:ECHO_CONTENT_LENGTH = '16384'
+$env:ECHO_CONTEXT_LENGTH = '16384'
 ```
 
 此例中，默认模型应放在 `D:\ModelLibrary\models\qwen3-4b-npu`。
@@ -53,10 +53,10 @@ $env:ECHO_CONTENT_LENGTH = '16384'
 
 ```powershell
 [Environment]::SetEnvironmentVariable('ECHO_MODEL_PATH', 'D:\ModelLibrary', 'User')
-[Environment]::SetEnvironmentVariable('ECHO_CONTENT_LENGTH', '16384', 'User')
+[Environment]::SetEnvironmentVariable('ECHO_CONTEXT_LENGTH', '16384', 'User')
 ```
 
-保存后重新打开终端，再启动 Echo；已经运行的服务不会自动更新。启动参数 `--default-context` 优先于 `ECHO_CONTENT_LENGTH`，单次请求仍可用 `num_ctx` 指定自己的配额。
+保存后重新打开终端，再启动 Echo；已经运行的服务不会自动更新。启动参数 `--default-context` 优先于 `ECHO_CONTEXT_LENGTH`，单次请求仍可用 `num_ctx` 指定自己的配额。
 
 ## 启动服务
 

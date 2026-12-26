@@ -38,13 +38,13 @@ Both variables are optional. Echo reads them at startup.
 | Variable | Purpose | If unset |
 | --- | --- | --- |
 | `ECHO_MODEL_PATH` | Absolute path to the model library root. Use the directory **above** `models`, not `models` itself or an individual model directory. | Uses `%USERPROFILE%\.elm`. |
-| `ECHO_CONTENT_LENGTH` | Default context budget in tokens, covering input plus maximum output. Use a positive integer; the model's effective capacity still applies. | Uses the model's `default_context_length` in the catalog. |
+| `ECHO_CONTEXT_LENGTH` | Default context budget in tokens, covering input plus maximum output. Use a positive integer; the model's effective capacity still applies. | Uses the model's `default_context_length` in the catalog. |
 
 To set these for the current PowerShell session and any Echo instance started from it:
 
 ```powershell
 $env:ECHO_MODEL_PATH = 'D:\ModelLibrary'
-$env:ECHO_CONTENT_LENGTH = '16384'
+$env:ECHO_CONTEXT_LENGTH = '16384'
 ```
 
 In this example, the default model belongs in `D:\ModelLibrary\models\qwen3-4b-npu`.
@@ -53,10 +53,10 @@ To keep these settings for future sessions, save them as Windows user environmen
 
 ```powershell
 [Environment]::SetEnvironmentVariable('ECHO_MODEL_PATH', 'D:\ModelLibrary', 'User')
-[Environment]::SetEnvironmentVariable('ECHO_CONTENT_LENGTH', '16384', 'User')
+[Environment]::SetEnvironmentVariable('ECHO_CONTEXT_LENGTH', '16384', 'User')
 ```
 
-After saving, open a new terminal and start Echo again. A running server does not pick up changes automatically. The startup flag `--default-context` takes precedence over `ECHO_CONTENT_LENGTH`; individual requests can still set their own budget with `num_ctx`.
+After saving, open a new terminal and start Echo again. A running server does not pick up changes automatically. The startup flag `--default-context` takes precedence over `ECHO_CONTEXT_LENGTH`; individual requests can still set their own budget with `num_ctx`.
 
 ## Start the server
 

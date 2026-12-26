@@ -496,7 +496,7 @@ class CatalogTests(TransportTests):
         (cwd / "model_list.json").write_text("{}")
         library = root / "models \u6a21\u578b"
         shutil.copytree(root / "exports", library / "exports")
-        env = {**self.env, "ECHO_CONTENT_LENGTH": "2048", "ECHO_MODEL_PATH": str(library)}
+        env = {**self.env, "ECHO_CONTEXT_LENGTH": "2048", "ECHO_MODEL_PATH": str(library)}
         for flags, expected in (([], 2048), (["--default-context", "1024"], 1024)):
             with socket.socket() as reservation:
                 reservation.bind(("127.0.0.1", 0))
