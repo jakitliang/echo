@@ -13,6 +13,8 @@ Echo 使用 [OpenVINO GenAI](https://github.com/openvinotoolkit/openvino.genai) 
 
 ## 使用
 
+从 [GitHub Releases](https://github.com/jakitliang/echo/releases) 下载 `EchoLM-win-x64.zip`。推送 `v*` 标签（例如 `v0.1.0`）时，GitHub Actions 会自动构建并发布 ZIP。构建不下载模型，也不运行 NPU 硬件测试。
+
 在已安装 Intel NPU 驱动的 Windows x64 电脑上解压 ZIP。将兼容的 OpenVINO 模型导出文件放入[模型库](./docs/user-guide_zh.md#模型库)，然后在解压目录中运行：
 
 ```powershell

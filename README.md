@@ -13,6 +13,8 @@ Echo runs language models on Intel NPUs with [OpenVINO GenAI](https://github.com
 
 ## Usage
 
+Download `EchoLM-win-x64.zip` from [GitHub Releases](https://github.com/jakitliang/echo/releases). GitHub Actions builds and publishes the ZIP when a `v*` tag (for example, `v0.1.0`) is pushed. The build does not download models or run NPU hardware tests.
+
 Extract the ZIP on a Windows x64 PC with a supported Intel NPU and its driver installed. Add a compatible OpenVINO model export to your [model library](./docs/user-guide.md#model-library), then run this from the extracted folder:
 
 ```powershell

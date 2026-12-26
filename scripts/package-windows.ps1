@@ -7,7 +7,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$git = (Get-Command git -CommandType Application).Source
+$git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
 
 function Get-SourceState {
     $revision = & $git --no-pager -C $root rev-parse --verify --quiet HEAD
@@ -63,20 +63,29 @@ foreach ($family in $catalog.models.PSObject.Properties) {
 if (Compare-Object ($tags | Sort-Object) ($info.PSObject.Properties.Name | Sort-Object) -CaseSensitive) {
     throw 'model_list.json and model_info.json variants differ'
 }
+$dependencyArgs = @()
+foreach ($name in @('FETCHCONTENT_SOURCE_DIR_BOOST', 'FETCHCONTENT_SOURCE_DIR_JSON')) {
+    $localSource = $preset.cacheVariables.$name.Replace('${sourceDir}', $root)
+    if (-not (Test-Path -LiteralPath $localSource -PathType Container)) {
+        $dependencyArgs += "-D${name}:PATH="
+    }
+}
+$packageTests = @('core', 'protocol', 'model_metadata', 'transport', 'context_capacity')
+$testFilter = '^(' + ($packageTests -join '|') + ')$'
 Push-Location $root
 try {
-    & $cmakePath --preset $preset.name -B $build '-DECHO_BUILD_TESTS=ON' "-DPython3_EXECUTABLE=$pythonPath"
+    & $cmakePath --preset $preset.name -B $build '-DECHO_BUILD_TESTS=ON' "-DPython3_EXECUTABLE=$pythonPath" @dependencyArgs
     if ($LASTEXITCODE -ne 0) { throw 'Clean Echo configuration failed.' }
     & $cmakePath --build $build --config Release --parallel 2 --target echo_server echo_core_tests `
         echo_protocol_tests echo_model_metadata_tests echo_transport_fixture echo_context_capacity_tests
     if ($LASTEXITCODE -ne 0) { throw 'Echo Release build failed.' }
-    $testList = & $ctest --test-dir $build -C Release --show-only=json-v1
+    $testList = & $ctest --test-dir $build -C Release -R $testFilter --show-only=json-v1
     if ($LASTEXITCODE -ne 0) { throw 'Cannot enumerate the release tests.' }
     $tests = @(($testList | Out-String | ConvertFrom-Json).tests.name)
-    foreach ($required in @('core', 'protocol', 'model_metadata', 'transport', 'context_capacity')) {
+    foreach ($required in $packageTests) {
         if ($required -cnotin $tests) { throw "Required release test not registered: $required" }
     }
-    & $ctest --test-dir $build -C Release --output-on-failure --no-tests=error --timeout 90
+    & $ctest --test-dir $build -C Release -R $testFilter --output-on-failure --no-tests=error --timeout 90
     if ($LASTEXITCODE -ne 0) { throw 'Echo Release tests failed.' }
 } finally {
     Pop-Location

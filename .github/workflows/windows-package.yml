@@ -1,0 +1,86 @@
+name: Windows package
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install the build SDK
+        run: |
+          $url = 'https://storage.openvinotoolkit.org/repositories/openvino_genai/packages/2026.5.1/windows/openvino_genai_windows_2026.5.1.0_x86_64.zip'
+          $sha256 = '2b256746069443dacf4e90437ee824a6f0ae2a0ff691fefdda20f4df23aa3b64'
+          $archive = Join-Path $env:RUNNER_TEMP 'openvino-genai.zip'
+          curl.exe --fail --location --silent --show-error --retry 3 --output $archive $url
+          if ($LASTEXITCODE -ne 0) { throw 'OpenVINO GenAI SDK download failed.' }
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $sha256) {
+              throw 'OpenVINO GenAI SDK checksum mismatch.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath 'deps\official-genai'
+          Remove-Item -LiteralPath $archive
+
+      - name: Build and package without NPU hardware
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -version '[17.0,18.0)' -products '*' `
+              -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'Visual Studio 2022 C++ tools not found.' }
+          $redist = (Get-Content -Raw -LiteralPath (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt')).Trim()
+          $crt = Join-Path $vs "VC\Redist\MSVC\$redist\x64\Microsoft.VC143.CRT"
+          $cmake = (Get-Command cmake.exe -CommandType Application | Select-Object -First 1).Source
+          $python = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source
+          .\scripts\package-windows.ps1 -Cmake $cmake -Python $python -CrtDirectory $crt `
+              -OutputDirectory (Join-Path $env:RUNNER_TEMP 'echo-windows-package')
+
+      - name: Upload the Windows ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: EchoLM-win-x64
+          path: ${{ runner.temp }}/echo-windows-package/EchoLM-win-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: windows-2022
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: EchoLM-win-x64
+          path: release
+
+      - name: Publish the GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = 'release\EchoLM-win-x64.zip'
+          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) {
+              throw 'Windows ZIP is missing from the build artifact.'
+          }
+          gh release create $env:GITHUB_REF_NAME $zip --repo $env:GITHUB_REPOSITORY `
+              --verify-tag --generate-notes --title "Echo $env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub Release publication failed.' }
