@@ -1,5 +1,9 @@
 # Echo：在 Intel NPU 上运行本地聊天模型
 
+> 算力在芯，片云不沾
+
+<img src="./docs/Echo.png" alt="Echo 标志" width="160">
+
 [English](./README.md) | 简体中文
 
 Echo 使用 [OpenVINO GenAI](https://github.com/openvinotoolkit/openvino.genai) 在 Intel NPU 上运行语言模型，提供 OpenAI 兼容的聊天 API，可接入 Chatbox 等客户端。

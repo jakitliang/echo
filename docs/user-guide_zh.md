@@ -6,6 +6,8 @@
 
 需要 Windows x64、受支持的 Intel NPU 和已安装的驱动。将整个 Windows ZIP 解压到任意目录。不要单独移动 `bin` 里的 `echo_server.exe`：它会从同一目录读取 `model_list.json` 和运行库 DLL。无需安装器、单独安装 OpenVINO SDK 或修改全局 `PATH`。
 
+如需查看程序版本，右键单击 `echo_server.exe`，打开 **属性 → 详细信息**。
+
 ## 模型库
 
 ZIP 不含模型权重。请准备匹配的 OpenVINO 导出，保留完整的原始模型和分词器文件。默认模型库是 `%USERPROFILE%\.elm`，每个模型放在 `models` 下的独立目录：

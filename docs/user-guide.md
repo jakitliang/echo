@@ -6,6 +6,8 @@ English | [简体中文](./user-guide_zh.md)
 
 You need Windows x64, a supported Intel NPU, and its driver. Extract the entire Windows ZIP to a folder of your choice. Do not move `echo_server.exe` out of `bin`: it looks for `model_list.json` and the runtime DLLs next to the executable. No installer, separate OpenVINO SDK, or global `PATH` change is required.
 
+To check the application version, right-click `echo_server.exe` and open **Properties → Details**.
+
 ## Model library
 
 The ZIP does not include model weights. Obtain a matching OpenVINO export and keep all its original model and tokenizer files together. The default library is `%USERPROFILE%\.elm`, with one directory per model under `models`:

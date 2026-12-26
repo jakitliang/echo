@@ -1,5 +1,9 @@
 # Echo: Local Chat on Intel NPUs
 
+> NPU inside, Cloud outside.
+
+<img src="./docs/Echo.png" alt="Echo logo" width="160">
+
 English | [简体中文](./README_zh.md)
 
 Echo runs language models on Intel NPUs with [OpenVINO GenAI](https://github.com/openvinotoolkit/openvino.genai). It provides an OpenAI-compatible chat API for clients such as Chatbox.

@@ -15,6 +15,12 @@ endfunction()
 
 echo_add_app(echo_server)
 
+if (WIN32)
+    enable_language(RC)
+    configure_file(echo_server.rc.in echo_server.rc @ONLY)
+    target_sources(echo_server PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/echo_server.rc")
+endif ()
+
 add_custom_target(
     echo_server_resources
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:echo_server>"
