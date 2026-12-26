@@ -4,7 +4,7 @@
         "qwen3": {
             "4b": {
                 "name": "qwen3-4b-npu",
-                "source": {"repo": "jakitliang/Echo-Qwen3-4B-NPU", "revision": "e84ed137c93190b9ce8ba739ffa2d8c4e5c9730c"},
+                "source": {"repo": "jakitliang/Echo-Qwen3-4B-NPU", "revision": "270b0822aa88620cdb9afb2b1cde6ce31b902985"},
                 "tools": true,
                 "default_context_length": 32768,
                 "params": {
@@ -50,7 +50,7 @@
         "lfm2.5": {
             "1.2b": {
                 "name": "lfm2.5-1.2b-npu",
-                "source": {"repo": "jakitliang/Echo-LFM2.5-1.2B-NPU", "revision": "651612348a531bc5b3c69c99aaec562d4a6decbb"},
+                "source": {"repo": "jakitliang/Echo-LFM2.5-1.2B-NPU", "revision": "421b6438b015cb72fc273c080510e4e14e0f1249"},
                 "tools": false,
                 "default_context_length": 32768,
                 "params": {
