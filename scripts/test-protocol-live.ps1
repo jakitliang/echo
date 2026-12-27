@@ -1,11 +1,12 @@
 param(
     [int]$Port = 18080,
-    [string]$ModelId = 'lfm3-1.7b-npu'
+    [string]$ModelId = 'lfm3-1.7b-npu',
+    [string]$OutputDir = (Join-Path ([IO.Path]::GetTempPath()) ('echo-protocol-live-' + [guid]::NewGuid()))
 )
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-$evidence = Join-Path $root 'data\verification'
+$evidence = $OutputDir
 New-Item -ItemType Directory -Force $evidence | Out-Null
+Write-Host "Results directory: $evidence"
 $base = "http://127.0.0.1:$Port"
 $url = "$base/v1/chat/completions"
 $model = (Invoke-RestMethod "$base/v1/models" -TimeoutSec 5).data |

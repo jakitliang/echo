@@ -9,6 +9,8 @@ import queue
 import re
 import socket
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 
@@ -95,6 +97,8 @@ def main():
                         help='installed model ID (default: %(default)s)')
     parser.add_argument('--abort-phase', choices=('decode', 'prefill'), default='decode',
                         help='decode gives the one-second counters time to sample activity')
+    parser.add_argument('--output-dir', type=pathlib.Path,
+                        help='results directory (default: a new system temporary directory)')
     args = parser.parse_args()
     request(args.port)
     models = request(args.port, path='/v1/models')['data']
@@ -105,8 +109,12 @@ def main():
         parser.error(f'model requires thinking and cannot run this smoke test: {args.model}')
     thinking_off = {'enable_thinking': False}
     root = pathlib.Path(__file__).resolve().parent.parent
-    evidence = root / 'data' / 'verification' / ('device-' + datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))
-    evidence.mkdir(parents=True, exist_ok=False)
+    if args.output_dir is None:
+        evidence = pathlib.Path(tempfile.mkdtemp(prefix='echo-device-live-'))
+    else:
+        evidence = args.output_dir
+        evidence.mkdir(parents=True, exist_ok=True)
+    print(f'Results directory: {evidence}', file=sys.stderr, flush=True)
     events = []
 
     def event(name, **fields):

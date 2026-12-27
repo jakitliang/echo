@@ -1,11 +1,12 @@
 param(
     [int]$Port = 18080,
-    [ValidateRange(1, 10000)][int]$AbortDelayMs = 100
+    [ValidateRange(1, 10000)][int]$AbortDelayMs = 100,
+    [string]$OutputDir = (Join-Path ([IO.Path]::GetTempPath()) ('echo-disconnect-live-' + [guid]::NewGuid()))
 )
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-$evidence = Join-Path $root 'data\verification'
+$evidence = $OutputDir
 New-Item -ItemType Directory -Force $evidence | Out-Null
+Write-Host "Results directory: $evidence"
 $model = 'lfm3-1.7b-npu'
 $thinkingOff = @{enable_thinking=$false}
 $body = @{

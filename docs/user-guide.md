@@ -153,7 +153,7 @@ See [Environment variables](#environment-variables) for how to configure the def
 | Symptom | What to do |
 | --- | --- |
 | Model not found or required files missing | Check `ECHO_MODEL_PATH`, the directory name, and the required files in `bin\model_list.json`. |
-| NPU startup error | Check the Intel NPU driver, then stop any other Echo service or probe and try again. Echo does not fall back to CPU or GPU. |
+| NPU startup error | Check the Intel NPU driver, then stop any other running instance of Echo and try again. Echo does not fall back to CPU or GPU. |
 | Client cannot connect | Check that the server is running and the port matches. `GET /health` reports whether the backend is ready. |
 | HTTP 400 for a long request | Shorten the conversation or lower `max_tokens`. If needed, choose a larger supported `num_ctx`. |
 | HTTP 503 with a full queue | Let pending requests finish, then retry. |

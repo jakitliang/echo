@@ -175,10 +175,8 @@ namespace Echo::Server::Detail {
     }
 
     void Session::monitorDisconnect() {
-        // Inspired by FastFlowLM's disconnect-to-cancellation pattern; this is a
-        // new Asio implementation. Only socket readiness/peek runs on I/O; no
-        // second HTTP parser and no competing read during generation. Extra
-        // inbound bytes are unsupported pipelining and cancel the generation.
+        // Peek without consuming bytes during generation. Unexpected inbound bytes
+        // indicate unsupported pipelining and cancel the request.
         stream.socket().async_wait(tcp::socket::wait_read, [self =
                                                                 shared_from_this()](error_code ec) {
             if (self->closed) {

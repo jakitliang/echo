@@ -153,7 +153,7 @@ Invoke-RestMethod 'http://127.0.0.1:18080/v1/chat/completions' `
 | 现象 | 处理方法 |
 | --- | --- |
 | 找不到模型或缺少文件 | 检查 `ECHO_MODEL_PATH`、目录名和 `bin\model_list.json` 中的必需文件清单。 |
-| NPU 启动失败 | 检查 Intel NPU 驱动，关闭其他 Echo 服务或探测程序后再试。Echo 不会回退到 CPU 或 GPU。 |
+| NPU 启动失败 | 检查 Intel NPU 驱动，关闭其他正在运行的 Echo 实例后再试。Echo 不会回退到 CPU 或 GPU。 |
 | 客户端连接失败 | 确认服务仍在运行、端口正确。`GET /health` 可查看后端是否就绪。 |
 | 长请求返回 HTTP 400 | 缩短对话或降低 `max_tokens`；需要时选择更大且受支持的 `num_ctx`。 |
 | 队列满时返回 HTTP 503 | 等待已有请求完成后重试。 |

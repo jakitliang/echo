@@ -1,13 +1,15 @@
 param(
     [int]$Port = 18080,
     [string]$ModelId = 'lfm3-1.7b-npu',
-    [switch]$VerifyThinking
+    [switch]$VerifyThinking,
+    [string]$OutputDir = (Join-Path ([IO.Path]::GetTempPath()) ('echo-live-' + [guid]::NewGuid()))
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $base = "http://127.0.0.1:$Port"
-$evidence = Join-Path $root 'data/verification'
+$evidence = $OutputDir
 New-Item -ItemType Directory -Force $evidence | Out-Null
+Write-Host "Results directory: $evidence"
 # Bounded startup readiness is separate from the generation timeout.
 $deadline = [DateTime]::UtcNow.AddMinutes(10)
 do {

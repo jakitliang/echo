@@ -34,9 +34,7 @@ namespace Echo::Core {
 
     using EventSink = std::function<void(const GenerationEvent &)>;
 
-    // Generation-level interface: no AMD device handles, FLM logits ABI or HTTP types.
-    // Cancellation must settle/reset backend state before Generate() returns.
-    // A future implementation must NOT claim instant interruption of native NPU calls.
+    // Cancellation is cooperative. Restore backend state before returning.
     struct Backend {
         virtual ~Backend() = default;
         virtual GenerationResult Generate(const GenerationRequest &request,
