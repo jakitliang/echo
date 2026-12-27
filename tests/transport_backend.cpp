@@ -62,13 +62,25 @@ namespace Echo::Inference {
                 if (command == "fail") {
                     throw std::runtime_error("Test SDK failure");
                 }
-                if (command == "template-default-thinking") {
+                if (command == "repl-history") {
+                    callback("history=" + std::to_string(request.Messages.size()));
+                } else if (command == "template-default-thinking") {
                     if (request.ThinkingExplicit && !request.Thinking)
                         callback("answer");
                     else
                         callback("<think>native template reasoning</think>answer");
                 } else if (command == "malformed-tool") {
                     callback("<tool_call>{broken}</tool_call>");
+                } else if (command == "lfm3-tool") {
+                    callback("<tool_call>\n<function=lookup>\n<para");
+                    callback("meter=key>\n001\n</parameter>\n<parameter=count>\n2\n");
+                    callback("</parameter>\n</function>\n</tool_call>");
+                } else if (command == "lfm3-tool-result") {
+                    const auto &arguments = request.Messages.at(1).at("tool_calls").at(0)
+                                                .at("function").at("arguments");
+                    if (!request.Tools.empty() || arguments != json{{"key", "001"}, {"count", 2}})
+                        throw std::invalid_argument("Invalid normalized LFM3 tool history");
+                    callback(command);
                 } else if (command == "partial-malformed-tool") {
                     callback("prefix");
                     callback("<tool_call>{broken}</tool_call>");

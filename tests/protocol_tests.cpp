@@ -222,7 +222,8 @@ int main() {
             rejected = true;
         }
         check(rejected);
-        Echo::Protocol::OutputParser parser(true, false);
+        auto decoderRequest = Echo::Inference::InferenceRequest{};
+        auto parser = Echo::Chat::Default{}.CreateDecoder(decoderRequest);
         std::string reasoning, text;
         for (const char c : std::string("<think>why</think>answer")) {
             for (const auto &part : parser.Push(std::string(1, c))) {
@@ -233,12 +234,15 @@ int main() {
         for (const auto &part : parser.Finish())
             text += part.value("content", "");
         check(reasoning == "why" && text == "answer");
-        Echo::Protocol::OutputParser tools(false, true);
+        decoderRequest.Tools.push_back({{"type", "function"}, {"function", {{"name", "test"}}}});
+        decoderRequest.ThinkingExplicit = true;
+        auto tools = Echo::Chat::Default{}.CreateDecoder(decoderRequest);
         auto calls =
             tools.Push("<tool_call>{\"name\":\"test\",\"arguments\":{\"x\":1}}</tool_call>");
         check(calls.size() == 1 &&
               calls[0]["tool_calls"][0]["function"]["arguments"] == "{\"x\":1}");
-        Echo::Protocol::OutputParser thinkingTools(true, true);
+        decoderRequest.Thinking = true;
+        auto thinkingTools = Echo::Chat::Default{}.CreateDecoder(decoderRequest);
         auto thought = thinkingTools.Push("<think>Use <function-call> later.</think>");
         check(thought.size() == 1 &&
               thought[0].at("reasoning_content") == "Use <function-call> later.");
@@ -247,7 +251,7 @@ int main() {
         calls = thinkingTools.Push("call>");
         check(calls.size() == 1 && calls[0]["tool_calls"][0]["function"]["name"] == "test");
 
-        Echo::Protocol::OutputParser nonstreaming(true, true);
+        Echo::Chat::SelectedDecoder nonstreaming = Echo::Chat::Default{}.CreateDecoder(decoderRequest);
         const auto completed = Echo::Protocol::completeParsed(
             "chatcmpl-test", "qwen",
             "<think>Use a tool.</think><tool_call>{\"name\":\"test\",\"arguments\":{\"x\":1}}</tool_call>",

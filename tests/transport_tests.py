@@ -47,6 +47,7 @@ class TransportTests(unittest.TestCase):
                 requested = 4096 if model_id == "qwen3-1.7b-npu" else 8192
             variants[str(index)] = {"name": model_id, "files": files, "default_context_length": requested,
                                   "tools": model_id not in {"unsupported", "qwen3-1.7b-npu"},
+                                  "chat_codec": "lfm3" if model_id == "lfm3-1.7b-npu" else "default",
                                   "details": {"think": model_id != "unsupported",
                                               "think_toggleable": model_id.startswith("qwen3")},
                                   "params": {"NPUW_DEVICES": "NPU", "NPUW_FALLBACK_EXEC": False,
@@ -56,7 +57,7 @@ class TransportTests(unittest.TestCase):
         self.env = {key: value for key, value in os.environ.items() if not key.upper().startswith("ECHO_")}
         self.env["ECHO_MODEL_PATH"] = str(root)
         self.process = subprocess.Popen(
-            [EXECUTABLE, "serve", "--models-file", str(catalog), "--port", str(self.port)],
+            [EXECUTABLE, "serve", model_ids[0], "--models-file", str(catalog), "--port", str(self.port)],
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
             env=self.env,
         )
@@ -489,24 +490,31 @@ class CatalogTests(TransportTests):
         bin_dir = package / "bin"
         bin_dir.mkdir(parents=True)
         executable = shutil.copy2(EXECUTABLE, bin_dir)
-        shutil.copy2(root / "models.json", bin_dir / "model_list.json")
+        catalog = json.loads((root / "models.json").read_text())
+        default_model = "lfm2.5-1.2b-npu"
+        catalog["models"]["lfm2.5"] = {"1.2b": {**catalog["models"]["fixture"]["0"],
+                                                "name": default_model}}
+        (bin_dir / "model_list.json").write_text(json.dumps(catalog))
         (package / "model_list.json").write_text("{}")
         cwd = root / "caller"
         cwd.mkdir()
         (cwd / "model_list.json").write_text("{}")
         library = root / "models \u6a21\u578b"
         shutil.copytree(root / "exports", library / "exports")
+        shutil.copytree(library / "exports" / "qwen3-4b-npu",
+                        library / "exports" / default_model)
         env = {**self.env, "ECHO_CONTEXT_LENGTH": "2048", "ECHO_MODEL_PATH": str(library)}
-        for flags, expected in (([], 2048), (["--default-context", "1024"], 1024)):
+        for model, flags, expected in (("qwen3-1.7b-npu", [], 2048),
+                                       ("fixture:1", ["--default-context", "1024"], 1024),
+                                       (None, [], 2048)):
             with socket.socket() as reservation:
                 reservation.bind(("127.0.0.1", 0))
                 port = reservation.getsockname()[1]
-            model = "fixture:1" if flags else "qwen3-1.7b-npu"
             case_env = env
             if flags:
                 case_env = {**env, "ECHO_MODEL_PATH": "invalid-relative-path"}
                 flags = [*flags, "--model-path", str(root)]
-            args = [executable, "serve", model, "--port", str(port), *flags]
+            args = [executable, "serve", *([model] if model else []), "--port", str(port), *flags]
             with subprocess.Popen(args, cwd=cwd, env=case_env, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL) as server:
                 try:
@@ -520,6 +528,13 @@ class CatalogTests(TransportTests):
                             self.assertEqual(response.status, 200)
                             models = {item["id"]: item for item in json.loads(response.read())["data"]}
                             self.assertEqual(models["qwen3-1.7b-npu"]["context_capacity"]["default"], expected)
+                            if model is None:
+                                body = json.dumps({"messages": [{"role": "user", "content": "hello"}]})
+                                client.request("POST", "/v1/chat/completions", body,
+                                               {"Content-Type": "application/json"})
+                                response = client.getresponse()
+                                self.assertEqual(response.status, 200)
+                                self.assertEqual(json.loads(response.read())["model"], default_model)
                             break
                         except (ConnectionRefusedError, TimeoutError):
                             if time.monotonic() >= deadline:
@@ -563,6 +578,40 @@ class CatalogTests(TransportTests):
                     self.assertTrue(all(c["model"] == model for c in chunks))
                 else:
                     self.assertEqual(json.loads(payload)["model"], model)
+
+    def test_lfm3_tool_round_trip(self):
+        model = "lfm3-1.7b-npu"
+        tools = [{"type": "function", "function": {"name": "lookup", "parameters": {
+            "type": "object", "properties": {"key": {"type": "string"},
+                                             "count": {"type": "integer"}}}}}]
+        response = self.submit(command="lfm3-tool", model=model, tools=tools).getresponse()
+        self.assertEqual(response.status, 200)
+        choice = json.loads(response.read())["choices"][0]
+        self.assertEqual(choice["finish_reason"], "tool_calls")
+        call = choice["message"]["tool_calls"][0]
+        self.assertEqual(json.loads(call["function"]["arguments"]), {"key": "001", "count": 2})
+
+        response = self.submit(command="lfm3-tool", stream=True, model=model, tools=tools).getresponse()
+        self.assertEqual(response.status, 200)
+        lines = response.read().decode().splitlines()
+        chunks = [json.loads(line[6:])["choices"][0] for line in lines
+                  if line.startswith("data: ") and line != "data: [DONE]"]
+        self.assertIn("data: [DONE]", lines)
+        self.assertEqual(chunks[-1]["finish_reason"], "tool_calls")
+        stream_call = next(chunk["delta"]["tool_calls"][0] for chunk in chunks if
+                           "tool_calls" in chunk["delta"])
+        self.assertEqual(stream_call["function"], call["function"])
+
+        messages = [{"role": "user", "content": "lfm3-tool"}, choice["message"],
+                    {"role": "tool", "tool_call_id": call["id"], "content": "lfm3-tool-result"}]
+        response = self.submit(model=model, messages=messages, tools=tools,
+                               tool_choice="none").getresponse()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(json.loads(response.read())["choices"][0]["message"]["content"], "lfm3-tool-result")
+        call["function"]["arguments"] = "[]"
+        response = self.submit(model=model, messages=messages).getresponse()
+        self.assertEqual(response.status, 400)
+        self.assertIn("must be a JSON object", json.loads(response.read())["error"]["message"])
 
     def test_unknown_model_rejected_without_switch(self):
         response = self.submit(model="not-registered").getresponse()

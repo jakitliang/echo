@@ -45,7 +45,7 @@ ZIP 不含模型权重。在 Windows 上，`pull` 从 Hugging Face 下载固定�
 ```text
 %USERPROFILE%\.elm\
   models\
-    qwen3-4b-npu\
+    lfm2.5-1.2b-npu\
       config.json
       generation_config.json
       openvino_model.xml
@@ -55,10 +55,10 @@ ZIP 不含模型权重。在 Windows 上，`pull` 从 Hugging Face 下载固定�
 
 | 下载标签 | 模型 ID | 说明 |
 | --- | --- | --- |
-| [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | 默认模型；可切换思考模式，支持工具调用 |
+| [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | 可切换思考模式，支持工具调用 |
 | [`qwen3:1.7b`](https://huggingface.co/jakitliang/Echo-Qwen3-1.7B-NPU) | `qwen3-1.7b-npu` | 可切换思考模式，支持工具调用 |
-| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | 不支持切换思考模式或工具调用 |
-| [`lfm3:1.7b`](https://huggingface.co/OpenVINO/LFM3-1.7B-int4-gq-ov/tree/7ab4d0a54439ccff70678e374e517cb3880b0de6) | `lfm3-1.7b-npu` | Intel OpenVINO 官方 INT4；可切换思考模式，Echo 暂不支持工具调用 |
+| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | 默认模型；不支持切换思考模式或工具调用 |
+| [`lfm3:1.7b`](https://huggingface.co/OpenVINO/LFM3-1.7B-int4-gq-ov/tree/7ab4d0a54439ccff70678e374e517cb3880b0de6) | `lfm3-1.7b-npu` | Intel OpenVINO 官方 INT4；可切换思考模式，支持工具调用 |
 
 `pull` 也接受模型 ID。各模型的许可条款见上表链接的模型仓库。
 
@@ -84,7 +84,7 @@ $env:ECHO_MODEL_PATH = 'D:\ModelLibrary'
 $env:ECHO_CONTEXT_LENGTH = '16384'
 ```
 
-此例中，默认模型应放在 `D:\ModelLibrary\models\qwen3-4b-npu`。
+此例中，默认模型应放在 `D:\ModelLibrary\models\lfm2.5-1.2b-npu`。
 
 如果希望以后打开的终端也使用这些设置，可以保存为 Windows 当前用户的环境变量，无需管理员权限：
 
@@ -95,9 +95,19 @@ $env:ECHO_CONTEXT_LENGTH = '16384'
 
 保存后重新打开终端，再启动 Echo；已经运行的服务不会自动更新。启动参数 `--default-context` 优先于 `ECHO_CONTEXT_LENGTH`，单次请求仍可用 `num_ctx` 指定自己的配额。
 
+## 在终端聊天
+
+```powershell
+.\bin\elm.exe run lfm2.5:1.2b
+```
+
+`run` 接受已安装模型的标签或 ID，流式输出回复，在内存中保留当前对话，不监听 HTTP 端口。支持 `--model-path` 和 `--default-context`。模型还没安装时，先用 `elm pull` 下载。
+
+输入 `/?` 查看帮助，`/clear` 清空对话但保留已加载模型，`/bye`（也可用 `/exit` 或 EOF）退出。生成时按 `Ctrl+C` 可取消当前回复，被取消的这一轮不会加入对话历史。
+
 ## 启动服务
 
-在解压目录运行：
+用 `elm pull lfm2.5:1.2b` 安装默认模型后，在解压目录运行：
 
 ```powershell
 .\bin\elm.exe serve
@@ -121,7 +131,7 @@ $env:ECHO_CONTEXT_LENGTH = '16384'
 Invoke-RestMethod 'http://127.0.0.1:18080/v1/models'
 
 $body = @{
-    model = 'qwen3-4b-npu'
+    model = 'lfm2.5-1.2b-npu'
     messages = @(@{ role = 'user'; content = 'Say hello in one sentence.' })
     max_tokens = 256
 } | ConvertTo-Json -Depth 5

@@ -10,10 +10,12 @@
 
 #include <filesystem>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "echo/inference/npu_context.hpp"
 #include "echo/inference/model_library.hpp"
+#include "echo/chat/runtime.hpp"
 
 namespace Echo::Inference {
 
@@ -29,13 +31,12 @@ namespace Echo::Inference {
         std::filesystem::path CacheDir;
         json Params;
         std::string Tag{};
+        Chat::SelectedCodec ChatCodec{};
 
         NpuContextPlan PlanFor(size_t budget) const;
+        void PrepareChat(InferenceRequest &request) const;
+        Chat::SelectedDecoder CreateDecoder(const InferenceRequest &request) const;
     };
-
-    void applyModelThinking(const ModelSpec &model, InferenceRequest &request);
-
-    void validateModelTools(const ModelSpec &model, const InferenceRequest &request);
 
     std::optional<size_t> readInstalledContextLimit(const std::filesystem::path &dir,
                                                     bool requirePositionLimit = false);
@@ -49,5 +50,9 @@ namespace Echo::Inference {
     std::vector<ModelSpec> readModelCatalog(const std::filesystem::path &filename,
                                             std::optional<size_t> defaultOverride = std::nullopt,
                                             const std::filesystem::path &libraryOverride = {});
+
+    ModelSpec readSelectedModel(const std::filesystem::path &filename, std::string_view selector,
+                                std::optional<size_t> defaultOverride,
+                                const std::filesystem::path &libraryOverride);
 
 } // namespace Echo::Inference

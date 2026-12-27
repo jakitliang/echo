@@ -74,7 +74,8 @@
             "1.7b": {
                 "name": "lfm3-1.7b-npu",
                 "source": {"repo": "OpenVINO/LFM3-1.7B-int4-gq-ov", "revision": "7ab4d0a54439ccff70678e374e517cb3880b0de6"},
-                "tools": false,
+                "tools": true,
+                "chat_codec": "lfm3",
                 "default_context_length": 1535,
                 "params": {
                     "NPUW_DEVICES": "NPU",

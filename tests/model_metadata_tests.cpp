@@ -161,7 +161,7 @@ namespace {
         Fixture f;
         auto model = f.Load();
         Echo::Inference::InferenceRequest request;
-        Echo::Inference::applyModelThinking(model, request);
+        model.PrepareChat(request);
         require(!request.ThinkingExplicit &&
                     !Echo::Inference::modelSpecToJson(model).contains("thinking"),
                 "Toggleable thinking must preserve the template default");
@@ -170,21 +170,23 @@ namespace {
                 "Published capabilities changed");
         f.Entry()["details"]["think_toggleable"] = false;
         model = f.Load();
-        Echo::Inference::applyModelThinking(model, request);
+        model.PrepareChat(request);
         require(request.ThinkingExplicit && request.Thinking, "Required thinking was not enabled");
         request.Thinking = false;
-        rejects([&] { Echo::Inference::applyModelThinking(model, request); });
+        rejects([&] { model.PrepareChat(request); });
         f.Entry()["details"]["think"] = false;
         f.Entry()["tools"] = false;
         model = f.Load();
         request = {};
-        Echo::Inference::applyModelThinking(model, request);
+        model.PrepareChat(request);
         require(request.ThinkingExplicit && !request.Thinking,
                 "Unsupported thinking was not disabled");
         require(Echo::Inference::modelSpecToJson(model).at("capabilities") == json::array(),
                 "Unsupported capabilities should be published as empty");
         request.Thinking = true;
-        rejects([&] { Echo::Inference::applyModelThinking(model, request); });
+        rejects([&] { model.PrepareChat(request); });
+        f.Entry()["chat_codec"] = "not-a-codec";
+        rejects([&] { f.Load(); });
     }
 
     void physical_alignment() {

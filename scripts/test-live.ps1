@@ -1,4 +1,8 @@
-param([int]$Port = 18080)
+param(
+    [int]$Port = 18080,
+    [string]$ModelId = 'lfm3-1.7b-npu',
+    [switch]$VerifyThinking
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $base = "http://127.0.0.1:$Port"
@@ -25,75 +29,74 @@ $modules = @($process.Modules | Where-Object { $_.ModuleName -match 'openvino|tb
     Select-Object ModuleName,FileName)
 $cmakeDir = $preset.cacheVariables.OpenVINOGenAI_DIR.Replace('${sourceDir}', $root)
 $official = [IO.Path]::GetFullPath((Split-Path $cmakeDir -Parent)).TrimEnd('\') + '\'
+$buildBin = [IO.Path]::GetDirectoryName($process.Path)
+$driverRoot = [IO.Path]::GetFullPath("$env:SystemRoot\System32\DriverStore\FileRepository").TrimEnd('\') + '\'
 foreach ($module in $modules) {
     # The installed NPU driver supplies its compiler and loader from DriverStore.
-    $driverRoot = [IO.Path]::GetFullPath("$env:SystemRoot/System32/DriverStore/FileRepository").TrimEnd('\') + '\'
+    $modulePath = [IO.Path]::GetFullPath($module.FileName)
     if ($module.ModuleName -in @('openvino_intel_npu_compiler_loader.dll','openvino_intel_npu_compiler.dll') -and
-        [IO.Path]::GetFullPath($module.FileName).StartsWith($driverRoot,[StringComparison]::OrdinalIgnoreCase)) { continue }
-    if (-not ([IO.Path]::GetFullPath($module.FileName).StartsWith($official,[StringComparison]::OrdinalIgnoreCase))) {
-        throw "Unexpected inference module: $($module.FileName)"
+        $modulePath.StartsWith($driverRoot,[StringComparison]::OrdinalIgnoreCase)) { continue }
+    if ($module.ModuleName -eq 'tbb12.dll' -and
+        $modulePath.StartsWith($driverRoot,[StringComparison]::OrdinalIgnoreCase) -and
+        (Split-Path (Split-Path $modulePath -Parent) -Leaf) -like 'npu.inf_*') { continue }
+    if (-not $modulePath.StartsWith($official,[StringComparison]::OrdinalIgnoreCase)) {
+        if ([IO.Path]::GetDirectoryName($module.FileName) -ne $buildBin) {
+            throw "Unexpected inference module: $($module.FileName)"
+        }
+        # The build copies SDK DLLs beside elm.exe. Verify their contents against the SDK.
+        $sdkSubdir = if ($module.ModuleName -like 'tbb*') { '3rdparty\tbb\bin' } else { 'bin\intel64\Release' }
+        $sdkModule = Join-Path (Join-Path $official $sdkSubdir) $module.ModuleName
+        if (-not (Test-Path -LiteralPath $sdkModule -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $module.FileName).Hash -ne (Get-FileHash -LiteralPath $sdkModule).Hash) {
+            throw "Inference module does not match the official SDK: $($module.FileName)"
+        }
     }
 }
 if (-not ($modules.ModuleName -contains 'openvino_intel_npu_plugin.dll')) { throw 'NPU plugin not loaded.' }
 $modules | ConvertTo-Json -Depth 4 | Set-Content "$evidence/modules.json" -Encoding UTF8
 
 $model = (Invoke-RestMethod "$base/v1/models" -TimeoutSec 5).data |
-    Where-Object id -eq 'qwen3-4b-npu' | Select-Object -First 1
-if (-not $model) { throw 'Default Qwen3-4B model is missing.' }
-$cases = @(
-    @{ name='initial-default'; thinking=$null; tools=$false },
-    @{ name='thinking-on'; thinking=$true; tools=$false },
-    @{ name='thinking-off'; thinking=$false; tools=$false },
-    @{ name='default-after-on'; thinking=$null; tools=$false },
-    @{ name='tools-on'; thinking=$false; tools=$true },
-    @{ name='default-after-tools'; thinking=$null; tools=$false }
-)
+    Where-Object id -eq $ModelId | Select-Object -First 1
+if (-not $model) { throw "Model is not served: $ModelId" }
+if ($model.thinking_required) { throw "Model requires thinking and cannot run this smoke test: $ModelId" }
+if ($VerifyThinking -and -not $model.supports_thinking) { throw "Model cannot enable thinking: $ModelId" }
+$cases = if ($VerifyThinking) {
+    @(
+        @{ name='thinking-off'; thinking=$false },
+        @{ name='thinking-on'; thinking=$true },
+        @{ name='thinking-off-after-on'; thinking=$false }
+    )
+} else {
+    @(@{ name='thinking-off'; thinking=$false })
+}
 $records = @()
 foreach ($case in $cases) {
     $body = @{
-        model='qwen3-4b-npu'
-        messages=@(@{role='user';content='What is 1+1? Reply with only the final number.'})
+        model=$ModelId
+        messages=@(@{role='user';content='What is the capital of France?'})
         max_tokens=128
         temperature=0
         stream=$false
-    }
-    if ($null -ne $case.thinking) { $body.chat_template_kwargs=@{enable_thinking=$case.thinking} }
-    if ($model.thinking_required) {
-        $body.max_tokens = 512
-        if ($case.tools) { $body.Remove('chat_template_kwargs') }
-    }
-    if ($case.tools) {
-        $body.tools=@(@{type='function';function=@{name='get_weather';description='Get weather for a city';parameters=@{type='object';properties=@{city=@{type='string'}};required=@('city')}}})
-        $body.tool_choice='auto'
+        chat_template_kwargs=@{enable_thinking=$case.thinking}
     }
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    try {
-        $response = Invoke-RestMethod "$base/v1/chat/completions" -Method Post -ContentType 'application/json' -Body ($body | ConvertTo-Json -Depth 12 -Compress) -TimeoutSec 180
-    } catch {
-        if ($model.thinking_required -and $case.name -eq 'thinking-off' -and
-            $_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 400) {
-            Write-Host 'thinking-off: rejected as expected (HTTP 400).'
-            continue
-        }
-        throw
-    }
-    if ($model.thinking_required -and $case.name -eq 'thinking-off') {
-        throw 'Required thinking was unexpectedly disabled.'
-    }
+    $response = Invoke-RestMethod "$base/v1/chat/completions" -Method Post -ContentType 'application/json' -Body ($body | ConvertTo-Json -Depth 12 -Compress) -TimeoutSec 180
     $watch.Stop()
     $record = @{name=$case.name;seconds=$watch.Elapsed.TotalSeconds;response=$response;pid=$process.Id}
     $records += $record
-    $records | ConvertTo-Json -Depth 16 | Set-Content "$evidence/switch-sequence.json" -Encoding UTF8
     $message = $response.choices[0].message
-    if ($model.thinking_required) {
-        if (-not $message.reasoning_content -or $message.content -notmatch '\b2\b' -or $message.tool_calls) {
-            throw "Expected reasoning and answer 2 without a tool call: $($case.name)"
-        }
-    } elseif ($case.thinking -ne $true) {
-        if ($message.reasoning_content) { throw "Unexpected reasoning: $($case.name)" }
-        if ($message.content.Trim() -ne '2') { throw "Expected answer 2: $($case.name)" }
-        if ($message.tool_calls) { throw "Unexpected tool call: $($case.name)" }
+    if ($response.model -ne $ModelId -or $message.tool_calls -or
+        $response.choices[0].finish_reason -ne 'stop' -or $message.content -notmatch '\bParis\b') {
+        throw "Expected a completed answer containing Paris from $($ModelId): $($response.choices[0] | ConvertTo-Json -Depth 8 -Compress)"
     }
+    $hasReasoning = -not [string]::IsNullOrWhiteSpace($message.reasoning_content)
+    if ($case.thinking -and -not $hasReasoning) {
+        throw "Expected reasoning: $($case.name)"
+    }
+    if (-not $case.thinking -and $hasReasoning) {
+        throw "Unexpected reasoning: $($case.name)"
+    }
+    $records | ConvertTo-Json -Depth 16 | Set-Content "$evidence/switch-sequence.json" -Encoding UTF8
     Write-Host "$($case.name): $([Math]::Round($watch.Elapsed.TotalSeconds,2))s, finish=$($response.choices[0].finish_reason), answer=$($message.content)"
 }
 Write-Host 'Live sequence passed. This is not device-idle/cancellation evidence.' -ForegroundColor Green

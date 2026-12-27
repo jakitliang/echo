@@ -52,7 +52,7 @@ namespace Echo::Server::Detail {
         output.RawBytes += text.size();
         try {
             if (streaming) {
-                publish(output, output.Parser.Push(text));
+                publish(output, Chat::Push(output.Parser, text));
             } else {
                 output.Raw += text;
             }
@@ -84,7 +84,7 @@ namespace Echo::Server::Detail {
         }
         try {
             if (streaming) {
-                if (!publish(*output, output->Parser.Finish())) {
+                if (!publish(*output, Chat::Finish(output->Parser))) {
                     Internal::logEvent(id, "cancelled");
                     return;
                 }

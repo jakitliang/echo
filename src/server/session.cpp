@@ -129,8 +129,7 @@ namespace Echo::Server::Detail {
             model = &*match;
             modelId = selected;
             normalized = Protocol::parseRequest(body, modelId);
-            Inference::applyModelThinking(*model, normalized);
-            Inference::validateModelTools(*model, normalized);
+            model->PrepareChat(normalized);
             normalized.NumCtx = normalized.NumCtx.value_or(model->DefaultContext);
             plan = model->PlanFor(*normalized.NumCtx);
             if (normalized.MaxTokens && *normalized.MaxTokens > *normalized.NumCtx) {
@@ -150,9 +149,7 @@ namespace Echo::Server::Detail {
             return;
         }
         auto self = shared_from_this();
-        // Auto recognizes emitted reasoning markers without guessing a model default.
-        const bool parseThinking = !normalized.ThinkingExplicit || normalized.Thinking;
-        const bool parseTools = !normalized.Tools.empty();
+        auto outputParser = model->CreateDecoder(normalized);
         const bool thinking = normalized.Thinking;
         if (!worker.Submit({
                 id,
@@ -160,9 +157,9 @@ namespace Echo::Server::Detail {
                 model,
                 plan,
                 std::shared_ptr<std::atomic_bool>(self, &Cancelled),
-                [self, parseThinking, parseTools, thinking] {
+                [self, outputParser = std::move(outputParser), thinking]() mutable {
                     self->chatOutput = std::make_unique<ChatOutput>(ChatOutput{
-                        Protocol::OutputParser(parseThinking, parseTools), thinking, {}});
+                        std::move(outputParser), thinking, {}});
                 },
                 [self](const std::string &text) { self->onToken(text); },
                 [self](Inference::InferenceResult result) { self->onComplete(std::move(result)); },

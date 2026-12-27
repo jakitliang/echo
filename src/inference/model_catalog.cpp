@@ -22,27 +22,16 @@ namespace Echo::Inference {
         return planNpuContext(Params, ModelContextLength, budget);
     }
 
-    void applyModelThinking(const ModelSpec &model, InferenceRequest &request) {
-        if (!request.ThinkingExplicit && (!model.SupportsThinking || model.ThinkingRequired)) {
-            request.Thinking = model.ThinkingRequired;
-            request.ThinkingExplicit = true;
-        }
-
-        if (request.ThinkingExplicit && request.Thinking && !model.SupportsThinking)
-            throw std::invalid_argument("Selected model does not support thinking");
-        if (request.ThinkingExplicit && !request.Thinking && model.ThinkingRequired)
-            throw std::invalid_argument(
-                "Selected model requires native thinking; cannot disable it");
+    void ModelSpec::PrepareChat(InferenceRequest &request) const {
+        std::visit([&](const auto &codec) {
+            codec.Prepare(request, {ThinkingRequired, SupportsThinking, SupportsTools});
+        }, ChatCodec);
     }
 
-    void validateModelTools(const ModelSpec &model, const InferenceRequest &request) {
-        if (model.SupportsTools) return;
-        const auto toolHistory =
-            std::any_of(request.Messages.begin(), request.Messages.end(), [](const json &message) {
-                return message.at("role") == "tool" || message.contains("tool_calls");
-            });
-        if (!request.Tools.empty() || toolHistory)
-            throw std::invalid_argument("Selected model does not support tools");
+    Chat::SelectedDecoder ModelSpec::CreateDecoder(const InferenceRequest &request) const {
+        return std::visit([&](const auto &codec) -> Chat::SelectedDecoder {
+            return codec.CreateDecoder(request);
+        }, ChatCodec);
     }
 
     std::optional<size_t> readInstalledContextLimit(const std::filesystem::path &dir,
@@ -100,17 +89,12 @@ namespace Echo::Inference {
         return entry;
     }
 
-    std::vector<ModelSpec> readLibraryModelList(const json &document,
-                                                std::optional<size_t> defaultOverride,
-                                                const std::filesystem::path &library) {
-        const auto catalog = Model::parseCatalog(document);
-        const auto modelsDir = library / catalog.ModelPath;
-        std::vector<ModelSpec> result;
-        for (const auto &model : catalog.Entries) {
+    namespace {
+        ModelSpec installedSpec(const Model::CatalogEntry &model, const std::filesystem::path &dir,
+                                const std::filesystem::path &library,
+                                std::optional<size_t> defaultOverride) {
             const auto &name = model.Name;
             const auto &entry = model.Metadata;
-            const auto dir = modelsDir / name;
-            if (!std::filesystem::exists(dir)) continue;
             if (const auto missing = Model::firstMissingFile(dir, model))
                 throw std::invalid_argument("Installed model file is missing: " + missing->string());
             const auto &params = entry.at("params");
@@ -135,17 +119,53 @@ namespace Echo::Inference {
                 throw std::invalid_argument("Model details must be an object: " + name);
             const bool think = details.value("think", false);
             const bool toggleable = details.value("think_toggleable", false);
+            const auto codec = Chat::Resolve(entry.value("chat_codec", std::string("default")));
             const auto limit = *readInstalledContextLimit(dir, true);
             const auto capacity = planNpuContext(params, limit).RequestCapacity();
-            result.push_back({name, dir, think && !toggleable, think || toggleable,
+            return {name, dir, think && !toggleable, think || toggleable,
                               entry.value("tools", false), capacity,
                               std::min(defaultOverride.value_or(requested), capacity), limit,
-                              library / "cache" / "openvino" / name, params, model.Tag});
+                              library / "cache" / "openvino" / name, params, model.Tag,
+                              codec};
         }
+    } // namespace
+
+    std::vector<ModelSpec> readLibraryModelList(const json &document,
+                                                std::optional<size_t> defaultOverride,
+                                                const std::filesystem::path &library) {
+        const auto catalog = Model::parseCatalog(document);
+        const auto modelsDir = library / catalog.ModelPath;
+        std::vector<ModelSpec> result;
+        for (const auto &model : catalog.Entries) {
+            const auto dir = modelsDir / model.Name;
+            if (std::filesystem::exists(dir))
+                result.push_back(installedSpec(model, dir, library, defaultOverride));
+        }
+
         if (result.empty())
             throw std::invalid_argument("No catalog models installed under " + modelsDir.string() +
                                         "; check ECHO_MODEL_PATH");
         return result;
+    }
+
+    ModelSpec readSelectedModel(const std::filesystem::path &filename, std::string_view selector,
+                                std::optional<size_t> defaultOverride,
+                                const std::filesystem::path &libraryOverride) {
+        const auto library = modelLibraryRoot(libraryOverride);
+        const auto catalog = Model::parseCatalog(Model::readManifest(filename));
+        const Model::CatalogEntry *selected = nullptr;
+        for (const auto &entry : catalog.Entries) {
+            if (entry.Name != selector && entry.Tag != selector) continue;
+            if (selected) throw std::invalid_argument("Ambiguous model: " + std::string(selector));
+            selected = &entry;
+        }
+        if (!selected) throw std::invalid_argument("Unknown model: " + std::string(selector));
+        const auto dir = library / catalog.ModelPath / selected->Name;
+        if (!std::filesystem::exists(dir))
+            throw std::invalid_argument("Model not installed: " + selected->Name +
+                                        " under " + library.u8string() + "; run elm pull " +
+                                        selected->Name + " using the same model library");
+        return installedSpec(*selected, dir, library, defaultOverride);
     }
 
     std::vector<ModelSpec> readModelCatalog(const std::filesystem::path &filename,

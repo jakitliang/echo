@@ -70,7 +70,7 @@ foreach ($name in @('FETCHCONTENT_SOURCE_DIR_BOOST', 'FETCHCONTENT_SOURCE_DIR_JS
         $dependencyArgs += "-D${name}:PATH="
     }
 }
-$packageTests = @('core', 'protocol', 'model_metadata', 'transport', 'context_capacity', 'pull', 'model_list')
+$packageTests = @('core', 'protocol', 'model_metadata', 'transport', 'context_capacity', 'pull', 'model_list', 'repl')
 $testFilter = '^(' + ($packageTests -join '|') + ')$'
 Push-Location $root
 try {

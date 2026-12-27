@@ -45,7 +45,7 @@ The default library is `%USERPROFILE%\.elm`, with one directory per model under 
 ```text
 %USERPROFILE%\.elm\
   models\
-    qwen3-4b-npu\
+    lfm2.5-1.2b-npu\
       config.json
       generation_config.json
       openvino_model.xml
@@ -55,10 +55,10 @@ The default library is `%USERPROFILE%\.elm`, with one directory per model under 
 
 | Pull tag | Model ID | Notes |
 | --- | --- | --- |
-| [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | Default; thinking can be toggled; supports tool calls |
+| [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | Thinking can be toggled; supports tool calls |
 | [`qwen3:1.7b`](https://huggingface.co/jakitliang/Echo-Qwen3-1.7B-NPU) | `qwen3-1.7b-npu` | Thinking can be toggled; supports tool calls |
-| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | No thinking toggle or tool calls |
-| [`lfm3:1.7b`](https://huggingface.co/OpenVINO/LFM3-1.7B-int4-gq-ov/tree/7ab4d0a54439ccff70678e374e517cb3880b0de6) | `lfm3-1.7b-npu` | Intel OpenVINO LFM3 INT4; thinking can be toggled; no tool calls in Echo |
+| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | Default; no thinking toggle or tool calls |
+| [`lfm3:1.7b`](https://huggingface.co/OpenVINO/LFM3-1.7B-int4-gq-ov/tree/7ab4d0a54439ccff70678e374e517cb3880b0de6) | `lfm3-1.7b-npu` | Intel OpenVINO LFM3 INT4; thinking can be toggled; supports tool calls |
 
 `pull` also accepts the model ID. See the linked model repositories for the models' license terms.
 
@@ -84,7 +84,7 @@ $env:ECHO_MODEL_PATH = 'D:\ModelLibrary'
 $env:ECHO_CONTEXT_LENGTH = '16384'
 ```
 
-In this example, the default model belongs in `D:\ModelLibrary\models\qwen3-4b-npu`.
+In this example, the default model belongs in `D:\ModelLibrary\models\lfm2.5-1.2b-npu`.
 
 To keep these settings for future sessions, save them as Windows user environment variables. Administrator access is not required:
 
@@ -95,9 +95,19 @@ To keep these settings for future sessions, save them as Windows user environmen
 
 After saving, open a new terminal and start Echo again. A running server does not pick up changes automatically. The startup flag `--default-context` takes precedence over `ECHO_CONTEXT_LENGTH`; individual requests can still set their own budget with `num_ctx`.
 
+## Chat in the terminal
+
+```powershell
+.\bin\elm.exe run lfm2.5:1.2b
+```
+
+`run` accepts an installed model tag or ID. It streams replies and keeps the conversation in memory without opening an HTTP port. It accepts `--model-path` and `--default-context`. Install missing models with `elm pull` first.
+
+Type `/?` for help, `/clear` to reset the conversation while keeping the model loaded, or `/bye` (also `/exit` or EOF) to quit. During generation, `Ctrl+C` cancels the current reply without adding that turn to the conversation.
+
 ## Start the server
 
-From the extracted ZIP directory, run:
+From the extracted ZIP directory, run the following after installing the default model (`elm pull lfm2.5:1.2b`):
 
 ```powershell
 .\bin\elm.exe serve
@@ -121,7 +131,7 @@ To list models or send a test message directly from PowerShell:
 Invoke-RestMethod 'http://127.0.0.1:18080/v1/models'
 
 $body = @{
-    model = 'qwen3-4b-npu'
+    model = 'lfm2.5-1.2b-npu'
     messages = @(@{ role = 'user'; content = 'Say hello in one sentence.' })
     max_tokens = 256
 } | ConvertTo-Json -Depth 5

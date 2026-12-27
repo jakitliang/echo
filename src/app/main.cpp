@@ -20,6 +20,7 @@
 #include "echo/inference/generation.hpp"
 #include "echo/server/http_server.hpp"
 #include "model_list.hpp"
+#include "repl.hpp"
 #include "startup.hpp"
 
 #ifdef _WIN32
@@ -40,17 +41,18 @@ namespace {
     }
 #endif
 
-    constexpr auto defaultModelId = "qwen3-4b-npu";
+    constexpr auto defaultModelId = "lfm2.5-1.2b-npu";
     constexpr unsigned short defaultPort = 18080;
     constexpr auto contextLengthEnv = "ECHO_CONTEXT_LENGTH";
 
-    enum class Command { Serve, Pull, List, Check };
+    enum class Command { Serve, Pull, List, Check, Run };
 
     Command parseCommand(std::string_view command) {
         if (command == "serve") return Command::Serve;
         if (command == "pull") return Command::Pull;
         if (command == "list") return Command::List;
         if (command == "check") return Command::Check;
+        if (command == "run") return Command::Run;
         throw std::invalid_argument("Unknown command: " + std::string(command) + "; use --help");
     }
 
@@ -99,7 +101,9 @@ namespace {
             result.Help = true;
             return result;
         }
-        if (action == Command::Pull || action == Command::Check) result.ModelId.clear();
+        const bool requiresModel = action == Command::Pull || action == Command::Check ||
+                                   action == Command::Run;
+        if (requiresModel) result.ModelId.clear();
         int i = 2;
         if (action != Command::List && i < argc && argv[i][0] && argv[i][0] != '-')
             result.ModelId = argv[i++];
@@ -127,7 +131,8 @@ namespace {
                 }
             }
             if (name != "--models-file" && name != "--model-path" &&
-                !(action == Command::Serve && (name == "--port" || name == "--default-context")) &&
+                !(action == Command::Serve && name == "--port") &&
+                !((action == Command::Serve || action == Command::Run) && name == "--default-context") &&
                 !(action == Command::List && name == "--filter")) {
                 throw std::invalid_argument("Unknown option: " + name);
             }
@@ -155,8 +160,7 @@ namespace {
                 result.Port = static_cast<unsigned short>(port);
             }
         }
-        if ((action == Command::Pull || action == Command::Check) &&
-            !result.Help && result.ModelId.empty())
+        if (requiresModel && !result.Help && result.ModelId.empty())
             throw std::invalid_argument("MODEL is required; use --help for usage");
         return result;
     }
@@ -200,9 +204,16 @@ int main(int argc, char **argv) {
                              "  Check required files, sizes and hashes offline on Windows.\n";
                 return 0;
             }
+            if (action == Command::Run) {
+                std::cout << "Usage: elm run MODEL [--default-context TOKENS]"
+                             " [--model-path DIR] [--models-file FILE]\n"
+                             "  Chat with an installed model by tag or ID. No HTTP server is started.\n";
+                return 0;
+            }
             std::cout
                 << "Echo: loopback-only OpenAI-compatible NPU server\n"
                    "Usage: elm serve [MODEL] [--port PORT] [--default-context TOKENS] [--model-path DIR]\n"
+                   "       elm run MODEL [--default-context TOKENS] [--model-path DIR]\n"
 #ifdef _WIN32
                    "       elm pull MODEL [--dry-run] [--repair] [--quiet] [--model-path DIR]\n"
                    "       elm check MODEL [--model-path DIR]\n"
@@ -259,6 +270,18 @@ int main(int argc, char **argv) {
 #if defined(_WIN32) && defined(ECHO_WITH_OPENVINO)
         const auto inferenceSlot = Echo::App::reserveInferenceProcess();
 #endif
+        if (action == Command::Run) {
+            const auto model = Echo::Inference::readSelectedModel(catalogPath(), options.ModelId,
+                                                                 defaultContext, options.ModelPath);
+#if defined(_WIN32) && defined(ECHO_WITH_OPENVINO)
+            Echo::App::configureBundledRuntime();
+#endif
+            std::cerr << "[echo] loading model " << model.Id << '\n';
+            const auto plan = model.PlanFor(model.DefaultContext);
+            Echo::Inference::GenerationWorker worker(loadBackend, model, plan, {model});
+            Echo::Repl::run(worker, model, plan);
+            return 0;
+        }
         const auto models = Echo::Inference::readModelCatalog(catalogPath(), defaultContext,
                                                                options.ModelPath);
         const Echo::Inference::ModelSpec *initial = nullptr;
@@ -282,6 +305,7 @@ int main(int argc, char **argv) {
 #endif
     } catch (const std::exception &error) {
         const auto *prefix = action == Command::Pull ? "[echo] pull error: "
+            : action == Command::Run ? "[echo] run error: "
             : action == Command::Check ? "[echo] check error: "
             : action == Command::List ? "[echo] list error: " : "[echo] startup/server error: ";
         std::cerr << prefix << error.what() << '\n';

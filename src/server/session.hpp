@@ -52,7 +52,7 @@ namespace Echo::Server::Detail {
         static constexpr auto socketTimeout = std::chrono::seconds(30);
 
         struct ChatOutput {
-            Protocol::OutputParser Parser;
+            Chat::SelectedDecoder Parser;
             bool Thinking;
             std::string Raw;
             std::size_t RawBytes = 0;

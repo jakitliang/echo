@@ -1,0 +1,7 @@
+add_library(echo_repl STATIC repl.cpp terminal.cpp)
+target_include_directories(echo_repl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(echo_repl PUBLIC echo_inference)
+if (WIN32)
+    target_compile_definitions(echo_repl PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif ()
+echo_warnings(echo_repl)

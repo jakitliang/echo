@@ -119,10 +119,10 @@ namespace Echo::Protocol {
     } // namespace
 
     json completeParsed(const std::string &id, const std::string &model, const std::string &text,
-                        Inference::InferenceResult result, OutputParser &parser) {
+                        Inference::InferenceResult result, Chat::SelectedDecoder &parser) {
         AccumulatedMessage accumulated;
-        accumulated.Add(parser.Push(text));
-        accumulated.Add(parser.Finish());
+        accumulated.Add(Chat::Push(parser, text));
+        accumulated.Add(Chat::Finish(parser));
         auto message = accumulated.Finish();
         if (message.contains("tool_calls") && result.FinishReason == "stop") {
             result.FinishReason = "tool_calls";

@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -28,18 +29,19 @@ int main(int argc, char **argv) {
         }
         Echo::Inference::json body;
         input >> body;
+        const auto model = std::filesystem::absolute(argv[1]).lexically_normal();
+        const auto modelName = (model.has_filename() ? model : model.parent_path()).filename();
         const auto request =
-            Echo::Protocol::parseRequest(body, body.value("model", std::string("qwen3-4b-npu")));
+            Echo::Protocol::parseRequest(body, body.value("model", modelName.u8string()));
         std::ifstream profile(argv[2]);
         if (!profile) throw std::runtime_error("Cannot open probe NPU profile");
         auto params = Echo::Inference::json::parse(profile);
         if (!params.is_object()) throw std::invalid_argument("Probe NPU profile must be an object");
         params.erase("default_context_length");
-        const std::filesystem::path model(argv[1]);
         const std::filesystem::path cache =
             params.contains("CACHE_DIR")
                 ? std::filesystem::path(params.at("CACHE_DIR").get<std::string>())
-                : Echo::Inference::modelLibraryRoot() / "cache" / "openvino" / model.filename();
+                : Echo::Inference::modelLibraryRoot() / "cache" / "openvino" / modelName;
         params.erase("CACHE_DIR");
 #ifdef _WIN32
         const auto inferenceSlot = Echo::App::reserveInferenceProcess();

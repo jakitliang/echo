@@ -9,7 +9,8 @@ function(echo_add_app target)
         "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/main.cpp"
         "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/model_list.cpp"
         ${ARGN})
-    target_link_libraries(${target} PRIVATE echo_http_server echo_inference echo_startup echo_model_catalog)
+    target_link_libraries(${target} PRIVATE
+        echo_http_server echo_inference echo_repl echo_startup echo_model_catalog)
     target_compile_definitions(${target} PRIVATE ECHO_VERSION="${PROJECT_VERSION}")
     if (WIN32)
         target_compile_definitions(${target} PRIVATE _WIN32_WINNT=0x0A00 NOMINMAX WIN32_LEAN_AND_MEAN)
