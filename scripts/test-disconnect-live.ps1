@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $evidence = $OutputDir
 New-Item -ItemType Directory -Force $evidence | Out-Null
 Write-Host "Results directory: $evidence"
-$model = 'lfm3-1.7b-npu'
+$model = 'minicpm5-2b-npu'
 $thinkingOff = @{enable_thinking=$false}
 $body = @{
     model=$model;stream=$true;max_tokens=512;temperature=0

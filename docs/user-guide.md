@@ -53,12 +53,12 @@ The default library is `%USERPROFILE%\.elm`, with one directory per model under 
       ... remaining export files ...
 ```
 
-| Pull tag | Model ID | Notes |
+| Model tag | Model ID | Notes |
 | --- | --- | --- |
 | [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | Thinking can be toggled; supports tool calls |
 | [`qwen3:1.7b`](https://huggingface.co/jakitliang/Echo-Qwen3-1.7B-NPU) | `qwen3-1.7b-npu` | Thinking can be toggled; supports tool calls |
 | [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | Default; tool calling, no thinking mode |
-| [`lfm3:1.7b`](https://huggingface.co/OpenVINO/LFM3-1.7B-int4-gq-ov/tree/7ab4d0a54439ccff70678e374e517cb3880b0de6) | `lfm3-1.7b-npu` | Intel OpenVINO LFM3 INT4; thinking can be toggled; supports tool calls |
+| [`lfm2.5:2.6b`](https://huggingface.co/jakitliang/Echo-LFM2.5-2.6B-NPU/tree/94f0cfe998eb078dffeb4fb518694573961b79ac) | `lfm2.5-2.6b-npu` | Echo OpenVINO INT4 export; thinking on by default, with experimental skip; supports tool calls; 32K default context |
 | [`minicpm5:2b`](https://huggingface.co/OpenVINO/MiniCPM5-2B-int4-gq-ov/tree/f609cd6cdc040f08fcc0860ec23897b7b6a9f495) | `minicpm5-2b-npu` | Intel OpenVINO MiniCPM5 INT4 GQ; thinking can be toggled; supports tool calls |
 
 `pull` also accepts the model ID. See the linked model repositories for the models' license terms.
@@ -150,6 +150,8 @@ Invoke-RestMethod 'http://127.0.0.1:18080/v1/chat/completions' `
 ```
 
 Set `stream: true` to receive server-sent events. On models that support it, `chat_template_kwargs.enable_thinking` controls thinking. Tool definitions and `tool_choice` apply to the current request only.
+
+LFM2.5-2.6B keeps its native reasoning when this option is omitted or `true`. When set to `false`, Echo prefills an empty thinking block rather than hiding generated reasoning. The original model has no native off switch; skipping is experimental and may reduce answer quality.
 
 ## Context length
 

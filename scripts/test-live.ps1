@@ -1,6 +1,6 @@
 param(
     [int]$Port = 18080,
-    [string]$ModelId = 'lfm3-1.7b-npu',
+    [string]$ModelId = 'minicpm5-2b-npu',
     [switch]$VerifyThinking,
     [string]$OutputDir = (Join-Path ([IO.Path]::GetTempPath()) ('echo-live-' + [guid]::NewGuid()))
 )

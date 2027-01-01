@@ -15,6 +15,10 @@ namespace Echo::Chat {
         void Prepare(Inference::InferenceRequest &request, Capabilities capabilities) const;
     };
 
+    struct LFM25ReasoningEncoder : LFM25Encoder {
+        void Prepare(Inference::InferenceRequest &request, Capabilities capabilities) const;
+    };
+
     struct LFM25Decoder : Decoder {
         using Decoder::Decoder;
         std::vector<json> Push(const std::string &text);
@@ -25,4 +29,5 @@ namespace Echo::Chat {
     };
 
     using LFM25 = Codec<LFM25Encoder, LFM25Decoder>;
+    using LFM25Reasoning = Codec<LFM25ReasoningEncoder, LFM25Decoder>;
 } // namespace Echo::Chat

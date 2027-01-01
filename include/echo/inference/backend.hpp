@@ -39,6 +39,7 @@ namespace Echo::Inference {
         std::optional<double> TopP;
         std::vector<std::string> Stop;
         std::string (*AdaptChatTemplate)(std::string) = nullptr;
+        void (*AdaptRenderedPrompt)(std::string &) = nullptr;
         bool ApplyChatTemplatePolyfills = true;
         bool PreserveSpecialTokens = false;
     };

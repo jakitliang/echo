@@ -189,6 +189,39 @@ namespace {
         rejects([&] { f.Load(); });
     }
 
+    void lfm25_reasoning_toggle() {
+        Fixture f;
+        f.Entry()["chat_codec"] = "lfm2.5-reasoning";
+        const auto model = f.Load();
+        const auto metadata = Echo::Inference::modelSpecToJson(model);
+        require(metadata.at("supports_thinking") == true && metadata.at("thinking_required") == false,
+                "LFM2.5 reasoning must be advertised as toggleable");
+        for (const auto enabled : {std::optional<bool>{}, std::optional<bool>{true},
+                                   std::optional<bool>{false}}) {
+            Echo::Inference::InferenceRequest request;
+            request.ThinkingExplicit = enabled.has_value();
+            request.Thinking = enabled.value_or(false);
+            model.PrepareChat(request);
+            const bool skip = enabled == false;
+            require(static_cast<bool>(request.AdaptRenderedPrompt) == skip,
+                    "LFM2.5 must only prefill an empty thought when explicitly disabled");
+            if (!skip) continue;
+            std::string prompt = "user mentions <think>\nassistant\n<think>";
+            request.AdaptRenderedPrompt(prompt);
+            require(prompt == "user mentions <think>\nassistant\n<think>\n</think>\n",
+                    "LFM2.5 must close only the final thought");
+            std::string invalid = "user mentions <think>\nassistant\n";
+            rejects([&] { request.AdaptRenderedPrompt(invalid); });
+        }
+
+        f.Entry()["chat_codec"] = "lfm2.5";
+        f.Entry()["details"] = {{"think", false}, {"think_toggleable", false}};
+        Echo::Inference::InferenceRequest instruct;
+        f.Load().PrepareChat(instruct);
+        require(instruct.ThinkingExplicit && !instruct.Thinking && !instruct.AdaptRenderedPrompt,
+                "LFM2.5 Instruct must not use the reasoning prefill");
+    }
+
     void physical_alignment() {
         const json dynamic = {{"MIN_RESPONSE_LEN", 0},
                               {"PREFILL_HINT", "DYNAMIC"},
@@ -227,6 +260,7 @@ int main() {
         paths_and_schema();
         capacities_and_defaults();
         thinking_policies();
+        lfm25_reasoning_toggle();
         physical_alignment();
         std::cout << "Model metadata tests passed (synthetic only; no inference)\n";
         return 0;

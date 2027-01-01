@@ -28,9 +28,16 @@ def main():
             return run("pull", *args, success=success)
 
         assert "Unknown model" in pull("no-such-model", success=False)
-        for tag in ("qwen3:4b", "qwen3:1.7b", "lfm2.5:1.2b", "lfm3:1.7b", "minicpm5:2b"):
+        for tag in ("qwen3:4b", "qwen3:1.7b", "lfm2.5:1.2b", "minicpm5:2b"):
             assert "Total download: up to " in pull(tag, "--dry-run")
+        for tag in ("lfm3:1.7b", "lfm3-1.7b-npu"):
+            assert "Unknown model" in pull(tag, "--dry-run", success=False)
+            assert "Unknown model" in run("check", tag, success=False)
         assert "678444114 bytes" in pull("lfm2.5-1.2b-npu", "--dry-run")
+        for name in ("lfm2.5:2.6b", "lfm2.5-2.6b-npu"):
+            assert "Total download: up to 1549631199 bytes" in pull(name, "--dry-run")
+        local_check = run("check", "lfm2.5-2.6b-npu", success=False)
+        assert "openvino_model.bin: missing" in local_check and "Model verification failed." in local_check
         assert not library.exists()
 
         revision = "a" * 40

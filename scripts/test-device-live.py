@@ -93,7 +93,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--pid', required=True, type=int)
     parser.add_argument('--port', type=int, default=18080)
-    parser.add_argument('--model', default='lfm3-1.7b-npu',
+    parser.add_argument('--model', default='minicpm5-2b-npu',
                         help='installed model ID (default: %(default)s)')
     parser.add_argument('--abort-phase', choices=('decode', 'prefill'), default='decode',
                         help='decode gives the one-second counters time to sample activity')

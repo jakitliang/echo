@@ -15,7 +15,7 @@
 #include "echo/chat/minicpm5.hpp"
 
 namespace Echo::Chat {
-    using SelectedCodec = std::variant<Default, LFM25, LFM3, MiniCPM5>;
+    using SelectedCodec = std::variant<Default, LFM25, LFM25Reasoning, LFM3, MiniCPM5>;
     using SelectedDecoder = std::variant<Decoder, LFM25Decoder, LFM3Decoder, MiniCPM5Decoder>;
 
     SelectedCodec Resolve(std::string_view name);

@@ -158,6 +158,21 @@ namespace Echo::Chat {
         }
     }
 
+    void LFM25ReasoningEncoder::Prepare(Inference::InferenceRequest &request,
+                                        Capabilities capabilities) const {
+        LFM25Encoder::Prepare(request, capabilities);
+        if (request.ThinkingExplicit && !request.Thinking) {
+            request.AdaptRenderedPrompt = [](std::string &prompt) {
+                constexpr std::string_view open = "<think>";
+                if (prompt.size() < open.size() ||
+                    prompt.compare(prompt.size() - open.size(), open.size(), open) != 0)
+                    throw std::runtime_error("Expected LFM2.5 generation prompt to end in <think>");
+                // The native template always opens a thought; complete it before generation.
+                prompt += "\n</think>\n";
+            };
+        }
+    }
+
     std::vector<json> LFM25Decoder::Push(const std::string &text) {
         return decodeOutput(text, false);
     }

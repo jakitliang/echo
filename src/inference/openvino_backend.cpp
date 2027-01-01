@@ -232,6 +232,7 @@ namespace Echo::Inference {
                 const ov::AnyMap templateOptions{{"apply_polyfills", request.ApplyChatTemplatePolyfills}};
                 prompt = tokenizer.apply_chat_template(history, true, chatTemplate, tools,
                                                        extraContext, templateOptions);
+                if (request.AdaptRenderedPrompt) request.AdaptRenderedPrompt(prompt);
                 templateMs = elapsed();
                 // IMPORTANT: official pipeline_static.cpp uses add_special_tokens(true)
                 // for string generation with apply_chat_template=false. Count exactly

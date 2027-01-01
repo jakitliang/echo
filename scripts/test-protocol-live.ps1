@@ -1,6 +1,6 @@
 param(
     [int]$Port = 18080,
-    [string]$ModelId = 'lfm3-1.7b-npu',
+    [string]$ModelId = 'minicpm5-2b-npu',
     [string]$OutputDir = (Join-Path ([IO.Path]::GetTempPath()) ('echo-protocol-live-' + [guid]::NewGuid()))
 )
 $ErrorActionPreference = 'Stop'

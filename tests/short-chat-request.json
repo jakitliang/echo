@@ -1,5 +1,5 @@
 {
-    "model": "lfm3-1.7b-npu",
+    "model": "minicpm5-2b-npu",
     "messages": [
         {"role": "system", "content": "You are a helpful assistant."},
         {"role": "user", "content": "晚上好"}

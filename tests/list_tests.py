@@ -25,7 +25,10 @@ def main():
         assert "Usage: elm list" in run("--help")
         assert "No matching models." in run("--filter", "installed")
         bundled = json.loads(run("-j"))["models"]
-        assert any(row["name"] == "lfm2.5:1.2b" and row["id"] == "lfm2.5-1.2b-npu"
+        entries = {(row["name"], row["id"]) for row in bundled}
+        assert ("lfm2.5:1.2b", "lfm2.5-1.2b-npu") in entries
+        assert ("lfm2.5:2.6b", "lfm2.5-2.6b-npu") in entries
+        assert all(row["name"] != "lfm3:1.7b" and row["id"] != "lfm3-1.7b-npu"
                    for row in bundled)
         assert all(row["status"] == "not-installed" for row in bundled)
         assert not library.exists()

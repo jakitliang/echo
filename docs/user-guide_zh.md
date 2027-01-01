@@ -53,12 +53,12 @@ ZIP 不含模型权重。在 Windows 上，`pull` 从 Hugging Face 下载固定�
       ... 其余导出文件 ...
 ```
 
-| 下载标签 | 模型 ID | 说明 |
+| 模型标签 | 模型 ID | 说明 |
 | --- | --- | --- |
 | [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | 可切换思考模式，支持工具调用 |
 | [`qwen3:1.7b`](https://huggingface.co/jakitliang/Echo-Qwen3-1.7B-NPU) | `qwen3-1.7b-npu` | 可切换思考模式，支持工具调用 |
 | [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | 默认模型；支持工具调用，无思考模式 |
-| [`lfm3:1.7b`](https://huggingface.co/OpenVINO/LFM3-1.7B-int4-gq-ov/tree/7ab4d0a54439ccff70678e374e517cb3880b0de6) | `lfm3-1.7b-npu` | Intel OpenVINO 官方 INT4；可切换思考模式，支持工具调用 |
+| [`lfm2.5:2.6b`](https://huggingface.co/jakitliang/Echo-LFM2.5-2.6B-NPU/tree/94f0cfe998eb078dffeb4fb518694573961b79ac) | `lfm2.5-2.6b-npu` | Echo OpenVINO INT4 导出；默认思考，可实验性跳过；支持工具调用；默认 32K 上下文 |
 | [`minicpm5:2b`](https://huggingface.co/OpenVINO/MiniCPM5-2B-int4-gq-ov/tree/f609cd6cdc040f08fcc0860ec23897b7b6a9f495) | `minicpm5-2b-npu` | Intel OpenVINO 官方 INT4 GQ；可切换思考模式，支持工具调用 |
 
 `pull` 也接受模型 ID。各模型的许可条款见上表链接的模型仓库。
@@ -150,6 +150,8 @@ Invoke-RestMethod 'http://127.0.0.1:18080/v1/chat/completions' `
 ```
 
 设置 `stream: true` 可以接收 SSE 流式响应。支持思考切换的模型可以用 `chat_template_kwargs.enable_thinking` 控制思考模式。工具定义和 `tool_choice` 只对当前请求生效。
+
+LFM2.5-2.6B 在省略此选项或设为 `true` 时保留原生思考。设为 `false` 时，Echo 会预填空的思考块，而不是隐藏已生成的思考。原模型没有原生关闭开关；跳过思考属于实验功能，可能降低回答质量。
 
 ## 上下文长度
 
