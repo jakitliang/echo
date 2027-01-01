@@ -162,13 +162,23 @@ namespace Echo::Server::Detail {
         std::string wire = "HTTP/1.1 " + std::to_string(status) + " " +
                            std::string(reason.data(), reason.size()) +
                            "\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: " +
-                           std::to_string(text.size()) + "\r\nConnection: close\r\n\r\n" + text;
+                           std::to_string(text.size()) + "\r\nConnection: close\r\n" +
+                           corsHeaders + "\r\n" + text;
         if (wire.size() > outputLimit) {
             // Before headers: the generation caller turns this into a small
             // valid JSON error rather than silently dropping a large response.
             throw std::length_error("Serialized response exceeds output limit");
         }
         return enqueue(std::move(wire), true);
+    }
+
+    void Session::sendPreflight(http::verb method) {
+        const auto name = http::to_string(method);
+        enqueue("HTTP/1.1 204 No Content\r\nConnection: close\r\n"
+                "Vary: Access-Control-Request-Method\r\nAccess-Control-Allow-Methods: " +
+                    std::string(name.data(), name.size()) +
+                    "\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\n" +
+                    corsHeaders + "\r\n", true);
     }
 
     bool Session::startStream() {
@@ -179,7 +189,7 @@ namespace Echo::Server::Detail {
         // backend validation failures before generation still have an HTTP code.
         if (!enqueue("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
                      "Cache-Control: no-cache\r\nTransfer-Encoding: chunked\r\n"
-                     "Connection: close\r\nX-Accel-Buffering: no\r\n\r\n")) {
+                     "Connection: close\r\nX-Accel-Buffering: no\r\n" + corsHeaders + "\r\n")) {
             return false;
         }
         headersSent = true;

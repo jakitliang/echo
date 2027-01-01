@@ -37,57 +37,11 @@ namespace Echo::Chat {
             return std::string(name);
         }
 
-        bool matchesType(const json &value, const json &type) {
-            if (type == "string") return value.is_string();
-            if (type == "integer") return value.is_number_integer();
-            if (type == "number") return value.is_number();
-            if (type == "boolean") return value.is_boolean();
-            if (type == "array") return value.is_array();
-            if (type == "object") return value.is_object();
-            if (type == "null") return value.is_null();
-            return type.is_null();
-        }
-
-        json parseValue(std::string_view value, const json &properties, const std::string &name) {
-            json type;
-            if (properties.is_object() && properties.contains(name) &&
-                properties.at(name).is_object() && properties.at(name).contains("type"))
-                type = properties.at(name).at("type");
-            if (type == "string") return std::string(value);
-            auto parsed = json::parse(value, nullptr, false);
-            if (!parsed.is_discarded() &&
-                (type.is_array() ? std::any_of(type.begin(), type.end(), [&](const json &item) {
-                     return matchesType(parsed, item);
-                 }) : matchesType(parsed, type)))
-                return parsed;
-            if (type.is_null() || (type.is_array() &&
-                std::find(type.begin(), type.end(), "string") != type.end()))
-                return std::string(value);
-            invalidCall();
-        }
     } // namespace
 
     void LFM3Encoder::Prepare(Inference::InferenceRequest &request, Capabilities capabilities) const {
         Encoder::Prepare(request, capabilities);
-        for (auto &message : request.Messages) {
-            if (!message.contains("tool_calls")) continue;
-            auto &calls = message.at("tool_calls");
-            if (message.at("role") != "assistant" || !calls.is_array())
-                throw std::invalid_argument("Expected assistant tool_calls array");
-            for (auto &call : calls) {
-                if (!call.is_object() || !call.contains("function") || !call.at("function").is_object())
-                    throw std::invalid_argument("Invalid LFM3 tool call history");
-                auto &function = call.at("function");
-                if (!function.contains("name") || !function.at("name").is_string() ||
-                    !function.contains("arguments"))
-                    throw std::invalid_argument("LFM3 tool history requires a name and arguments");
-                auto &arguments = function.at("arguments");
-                if (arguments.is_string())
-                    arguments = json::parse(arguments.get_ref<const std::string &>(), nullptr, false);
-                if (!arguments.is_object())
-                    throw std::invalid_argument("LFM3 tool arguments must be a JSON object");
-            }
-        }
+        normalizeToolHistory(request);
     }
 
     std::vector<json> LFM3Decoder::Push(const std::string &text) {
@@ -120,11 +74,11 @@ namespace Echo::Chat {
             constexpr std::string_view endTag = "</parameter>";
             const auto end = payload.find(endTag);
             if (end == payload.npos || arguments.contains(argument)) invalidCall();
-            arguments[argument] = parseValue(trim(payload.substr(0, end)), properties, argument);
+            arguments[argument] = parseToolValue(trim(payload.substr(0, end)), properties, argument);
             payload.remove_prefix(end + endTag.size());
             payload = trim(payload);
         }
         if (!trim(payload).empty()) invalidCall();
-        return {{"name", name}, {"arguments", std::move(arguments)}};
+        return json::array({{{"name", name}, {"arguments", std::move(arguments)}}});
     }
 } // namespace Echo::Chat

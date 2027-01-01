@@ -51,7 +51,8 @@
             "1.2b": {
                 "name": "lfm2.5-1.2b-npu",
                 "source": {"repo": "jakitliang/Echo-LFM2.5-1.2B-NPU", "revision": "421b6438b015cb72fc273c080510e4e14e0f1249"},
-                "tools": false,
+                "tools": true,
+                "chat_codec": "lfm2.5",
                 "default_context_length": 32768,
                 "params": {
                     "NPUW_DEVICES": "NPU",
@@ -68,6 +69,27 @@
                 },
                 "files": ["config.json", "generation_config.json", "chat_template.jinja", "tokenizer.json", "tokenizer_config.json", "openvino_model.xml", "openvino_model.bin", "openvino_tokenizer.xml", "openvino_tokenizer.bin", "openvino_detokenizer.xml", "openvino_detokenizer.bin"],
                 "details": {"format": "OpenVINO IR", "family": "lfm2.5", "think": false, "think_toggleable": false, "parameter_size": "1.2B"}
+            }
+        },
+        "minicpm5": {
+            "2b": {
+                "name": "minicpm5-2b-npu",
+                "source": {"repo": "OpenVINO/MiniCPM5-2B-int4-gq-ov", "revision": "f609cd6cdc040f08fcc0860ec23897b7b6a9f495"},
+                "tools": true,
+                "chat_codec": "minicpm5",
+                "default_context_length": 4096,
+                "params": {
+                    "NPUW_DEVICES": "NPU",
+                    "NPUW_FALLBACK_EXEC": false,
+                    "NPUW_ATTN_HFA_FUSED": false,
+                    "MIN_RESPONSE_LEN": 0,
+                    "PREFILL_HINT": "DYNAMIC",
+                    "NPUW_LLM_PREFILL_ATTENTION_HINT": "HFA",
+                    "NPUW_LLM_GENERATE_PYRAMID": true
+                },
+                "files": ["config.json", "generation_config.json", "chat_template.jinja", "tokenizer.json", "tokenizer_config.json", "openvino_model.xml", "openvino_model.bin", "openvino_tokenizer.xml", "openvino_tokenizer.bin", "openvino_detokenizer.xml", "openvino_detokenizer.bin"],
+                "details": {"format": "OpenVINO IR", "family": "minicpm5", "think": true, "think_toggleable": true, "parameter_size": "2B"},
+                "label": ["reasoning", "tool-calling"]
             }
         },
         "lfm3": {

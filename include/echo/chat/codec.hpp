@@ -23,6 +23,9 @@ namespace Echo::Chat {
 
     struct Encoder {
         void Prepare(Inference::InferenceRequest &request, Capabilities capabilities) const;
+
+      protected:
+        static void normalizeToolHistory(Inference::InferenceRequest &request);
     };
 
     class Decoder {
@@ -33,9 +36,20 @@ namespace Echo::Chat {
 
       protected:
         const json &Tools() const { return tools; }
+        static json parseToolValue(std::string_view value, const json &properties,
+                                   const std::string &name);
+
+        struct Framing {
+            std::string_view ToolOpen = "<tool_call>";
+            std::string_view ToolClose = "</tool_call>";
+            bool LegacyToolTags = true;
+            std::string_view IgnoredMarker = {};
+            size_t (*FindClose)(std::string_view, std::string_view) = nullptr;
+        };
 
         template<typename DecodeTool>
-        std::vector<json> decode(const std::string &text, bool final, DecodeTool decodeTool);
+        std::vector<json> decode(const std::string &text, bool final, DecodeTool decodeTool,
+                                 Framing framing = {});
 
       private:
         std::string pending;

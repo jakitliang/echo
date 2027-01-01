@@ -28,8 +28,10 @@ namespace Echo::Server::Detail {
         }
     } // namespace
 
-    Session::Session(tcp::socket socket, Inference::GenerationWorker &worker, std::string modelId)
-        : stream(std::move(socket)), worker(worker), modelId(std::move(modelId)) {
+    Session::Session(tcp::socket socket, Inference::GenerationWorker &worker, std::string modelId,
+                     const std::vector<std::string> &corsOrigins)
+        : stream(std::move(socket)), worker(worker), corsOrigins(corsOrigins),
+          corsHeaders(corsOrigins.empty() ? "" : "Vary: Origin\r\n"), modelId(std::move(modelId)) {
         parser.body_limit(bodyLimit);
         parser.header_limit(16 * 1024);
     }
@@ -76,7 +78,22 @@ namespace Echo::Server::Detail {
         stream.socket().close(ignored);
     }
 
+    void Session::prepareCors(const http::request<http::string_body> &request) {
+        if (corsOrigins.empty() || request.count(http::field::origin) != 1) return;
+        const auto origin = request[http::field::origin];
+        if (origin.empty()) return;
+        const auto allowed = std::find_if(corsOrigins.begin(), corsOrigins.end(),
+                                         [origin](const std::string &entry) {
+                                             return entry == "*" || origin == entry;
+                                         });
+        if (allowed == corsOrigins.end()) return;
+        corsAllowed = true;
+        corsHeaders += "Access-Control-Allow-Origin: " + *allowed + "\r\n";
+    }
+
     void Session::onRead(error_code ec) {
+        const auto &request = parser.get();
+        if (parser.is_header_done()) prepareCors(request);
         if (ec) {
             if (ec == http::error::body_limit || ec == http::error::header_limit ||
                 (ec.category() == http::make_error_code(http::error::bad_method).category() &&
@@ -89,27 +106,41 @@ namespace Echo::Server::Detail {
             return;
         }
         stream.expires_never();
-        const auto &request = parser.get();
         if (request.version() != 11 || input.size() != 0) {
             fail(400, "Use HTTP/1.1 with one request per connection; no pipelining.",
                  "invalid_request_error");
             return;
         }
-        if (request.method() == http::verb::get && request.target() == "/health") {
+        const auto target = request.target();
+        const auto method = target == "/health" || target == "/v1/models" ? http::verb::get
+                          : target == "/v1/chat/completions" ? http::verb::post
+                                                            : http::verb::unknown;
+        if (!corsOrigins.empty() && method != http::verb::unknown &&
+            request.method() == http::verb::options &&
+            request.count(http::field::access_control_request_method) == 1) {
+            if (!corsAllowed || request[http::field::access_control_request_method] !=
+                                    http::to_string(method)) {
+                fail(403, "CORS preflight denied.", "invalid_request_error");
+            } else {
+                sendPreflight(method);
+            }
+            return;
+        }
+        if (method == http::verb::unknown || request.method() != method) {
+            fail(404, "Unknown endpoint.", "invalid_request_error");
+            return;
+        }
+        if (target == "/health") {
             const bool ready = worker.IsReady();
             sendJson(ready ? 200 : 503, {{"status", ready ? "ready" : "unavailable"}});
             return;
         }
-        if (request.method() == http::verb::get && request.target() == "/v1/models") {
+        if (target == "/v1/models") {
             auto models = json::array();
             for (const auto &model : worker.Models()) {
                 models.push_back(Inference::modelSpecToJson(model));
             }
             sendJson(200, {{"object", "list"}, {"data", std::move(models)}});
-            return;
-        }
-        if (request.method() != http::verb::post || request.target() != "/v1/chat/completions") {
-            fail(404, "Unknown endpoint.", "invalid_request_error");
             return;
         }
         id = nextId();

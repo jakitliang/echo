@@ -36,7 +36,8 @@ namespace Echo::Server::Detail {
     using error_code = boost::system::error_code;
 
     struct Session : std::enable_shared_from_this<Session> {
-        Session(tcp::socket socket, Inference::GenerationWorker &worker, std::string modelId);
+        Session(tcp::socket socket, Inference::GenerationWorker &worker, std::string modelId,
+                const std::vector<std::string> &corsOrigins);
         void Start();
         const std::string &Id() const;
         bool IsOpen() const;
@@ -61,6 +62,8 @@ namespace Echo::Server::Detail {
         };
 
         void onRead(error_code ec);
+        void prepareCors(const http::request<http::string_body> &request);
+        void sendPreflight(http::verb method);
         void monitorDisconnect();
         bool enqueue(std::string bytes, bool last = false);
         void drain();
@@ -81,6 +84,9 @@ namespace Echo::Server::Detail {
         beast::flat_buffer input{bodyLimit + 16 * 1024};
         http::request_parser<http::string_body> parser;
         Inference::GenerationWorker &worker;
+        const std::vector<std::string> corsOrigins;
+        std::string corsHeaders;
+        bool corsAllowed = false;
         std::string modelId; // Set by I/O before queue publication, then immutable.
         std::string id;
         bool streaming = false;                 // Written before job publication; then worker-only.

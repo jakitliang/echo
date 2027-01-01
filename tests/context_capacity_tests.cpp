@@ -38,18 +38,22 @@ int main() {
     request.NumCtx = 8192;
     rejects([&] { Echo::Inference::validateContextLimit(request, 1, 8192, 8191); });
 
-    // No implicit256 cap. Omitted output uses exact available capacity, while
-    // explicit limits remain strict, independent of Thinking or prior requests.
     request.NumCtx.reset();
     request.MaxTokens.reset();
-    require(Echo::Inference::validateContextLimit(request, 1000, 16384, 16383) == 15383);
+    require(Echo::Inference::validateContextLimit(request, 202, 7681, 8192) == 4096);
+    require(Echo::Inference::validateContextLimit(request, 1000, 16384, 16383) == 4096);
     request.Thinking = true;
-    require(Echo::Inference::validateContextLimit(request, 1000, 16384, 16383) == 15383);
+    require(Echo::Inference::validateContextLimit(request, 1000, 16384, 16383) == 4096);
     request.NumCtx = 8000;
-    require(Echo::Inference::validateContextLimit(request, 1000, 8192, 8191) == 7000);
+    require(Echo::Inference::validateContextLimit(request, 3903, 8192, 8191) == 4096);
+    require(Echo::Inference::validateContextLimit(request, 3904, 8192, 8191) == 4096);
+    require(Echo::Inference::validateContextLimit(request, 3905, 8192, 8191) == 4095);
     require(Echo::Inference::validateContextLimit(request, 7999, 8192, 8191) == 1);
     rejects([&] { Echo::Inference::validateContextLimit(request, 8000, 8192, 8191); });
     rejects([&] { Echo::Inference::validateContextLimit(request, 8001, 8192, 8191); });
+    request.MaxTokens = 7000;
+    require(Echo::Inference::validateContextLimit(request, 1000, 8192, 8191) == 7000);
+    rejects([&] { Echo::Inference::validateContextLimit(request, 1001, 8192, 8191); });
     request.MaxTokens = 32;
     require(Echo::Inference::validateContextLimit(request, 1000, 8192, 8191) == 32);
     rejects([&] { Echo::Inference::validateContextLimit(request, 7990, 8192, 8191); });

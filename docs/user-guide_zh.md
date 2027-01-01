@@ -57,8 +57,9 @@ ZIP 不含模型权重。在 Windows 上，`pull` 从 Hugging Face 下载固定�
 | --- | --- | --- |
 | [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | 可切换思考模式，支持工具调用 |
 | [`qwen3:1.7b`](https://huggingface.co/jakitliang/Echo-Qwen3-1.7B-NPU) | `qwen3-1.7b-npu` | 可切换思考模式，支持工具调用 |
-| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | 默认模型；不支持切换思考模式或工具调用 |
+| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | 默认模型；支持工具调用，无思考模式 |
 | [`lfm3:1.7b`](https://huggingface.co/OpenVINO/LFM3-1.7B-int4-gq-ov/tree/7ab4d0a54439ccff70678e374e517cb3880b0de6) | `lfm3-1.7b-npu` | Intel OpenVINO 官方 INT4；可切换思考模式，支持工具调用 |
+| [`minicpm5:2b`](https://huggingface.co/OpenVINO/MiniCPM5-2B-int4-gq-ov/tree/f609cd6cdc040f08fcc0860ec23897b7b6a9f495) | `minicpm5-2b-npu` | Intel OpenVINO 官方 INT4 GQ；可切换思考模式，支持工具调用 |
 
 `pull` 也接受模型 ID。各模型的许可条款见上表链接的模型仓库。
 
@@ -125,6 +126,14 @@ $env:ECHO_CONTEXT_LENGTH = '16384'
 
 在 Chatbox 等 OpenAI 兼容客户端中，将 API 地址设为 `http://127.0.0.1:18080/v1`，并选择一个已安装的模型 ID。如果改过端口，地址也要一同修改。Echo 不要求或校验 API 密钥，也不对其他网络接口开放。
 
+默认不允许网页跨域读取响应。若要让网页访问 Echo，请指定网页的完整来源（协议、主机和端口，不含路径）：
+
+```powershell
+.\bin\elm.exe serve --cors-origins 'http://localhost:3000'
+```
+
+多个来源用逗号分隔，不加空格。`--cors-origins '*'` 允许任意网站读取响应，前提是浏览器允许连接。Echo 不验证请求身份，建议只放行明确的来源。此选项不会改变仅监听本机的限制。
+
 也可以直接用 PowerShell 列出模型、发送一条测试消息：
 
 ```powershell
@@ -145,6 +154,8 @@ Invoke-RestMethod 'http://127.0.0.1:18080/v1/chat/completions' `
 ## 上下文长度
 
 `num_ctx` 是单次请求的 token 配额，包含完整提示和最大输出（`max_tokens`）。不传则使用默认窗口；显式设置时，必须是模型支持范围内的正整数。如果请求超出配额，服务会返回 HTTP 400，不会截断提示。
+
+如果 `max_tokens` 和 `max_completion_tokens` 都没传，EchoLM 最多生成 4096 tokens；剩余上下文不足时按剩余空间计算。思考和正文共用这份预算。显式设置输出上限可覆盖此默认值。
 
 默认窗口的配置方式见[环境变量](#环境变量)。切换模型或上下文窗口可能需要重新加载推理 pipeline；如果没有缓存，还会触发编译。
 

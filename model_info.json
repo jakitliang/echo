@@ -1,4 +1,17 @@
 {
+    "minicpm5:2b": [
+        {"type":"file","oid":"be166eec32c67d62c71d6e0dfaf2c0f194b00923","size":9060,"path":"chat_template.jinja"},
+        {"type":"file","oid":"318db1680f3332755af09d94b451bafd3b3a5944","size":748,"path":"config.json"},
+        {"type":"file","oid":"7c567c6ad658a86b19355ab8bb8fa263e975bf6f","size":214,"path":"generation_config.json"},
+        {"type":"file","oid":"82bf749a664a23baf905257e90ec14398742ce74","size":1913996,"lfs":{"oid":"013bc70782900d1f27b064e3752270def60a0f034149e990e0f9f0af9dc61202","size":1913996,"pointerSize":132},"path":"openvino_detokenizer.bin"},
+        {"type":"file","oid":"e3161eb0f34a6b9cf3844b278a06f1a7c3173337","size":17804,"path":"openvino_detokenizer.xml"},
+        {"type":"file","oid":"bfd8c1ae909a059b2b3dac698831f29cd5a6fb2e","size":1558124128,"lfs":{"oid":"f79f49dfd190b1ac46051501942c8b674d172b7095e0d5e6963d8b10f9df8d6f","size":1558124128,"pointerSize":135},"path":"openvino_model.bin"},
+        {"type":"file","oid":"e042259d22a60989f5448b571381a0afd3bfa758","size":3467469,"path":"openvino_model.xml"},
+        {"type":"file","oid":"a3b17e823e45de563606d97f1d1e85be8f340370","size":4876421,"lfs":{"oid":"5f1242e02d067430271ecfc830e4500883439604427332b1262a99abd7fb598b","size":4876421,"pointerSize":132},"path":"openvino_tokenizer.bin"},
+        {"type":"file","oid":"742929a286994277c2f00a120576d1be0774f403","size":36296,"path":"openvino_tokenizer.xml"},
+        {"type":"file","oid":"ec0bf9a34dc884738494ed1f74d0c5327b06d690","size":9894271,"path":"tokenizer.json"},
+        {"type":"file","oid":"4471a1d21adae490693a08e1cbcac4e65025798d","size":435,"path":"tokenizer_config.json"}
+    ],
     "qwen3:4b": [
         {
             "type": "file",

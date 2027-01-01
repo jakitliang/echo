@@ -13,7 +13,9 @@
 namespace Echo::Chat {
     SelectedCodec Resolve(std::string_view name) {
         if (name == "default") return Default{};
+        if (name == "lfm2.5") return LFM25{};
         if (name == "lfm3") return LFM3{};
+        if (name == "minicpm5") return MiniCPM5{};
         throw std::invalid_argument("Unknown chat codec: " + std::string(name));
     }
 

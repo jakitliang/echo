@@ -10,11 +10,13 @@
 
 #include <variant>
 
+#include "echo/chat/lfm25.hpp"
 #include "echo/chat/lfm3.hpp"
+#include "echo/chat/minicpm5.hpp"
 
 namespace Echo::Chat {
-    using SelectedCodec = std::variant<Default, LFM3>;
-    using SelectedDecoder = std::variant<Decoder, LFM3Decoder>;
+    using SelectedCodec = std::variant<Default, LFM25, LFM3, MiniCPM5>;
+    using SelectedDecoder = std::variant<Decoder, LFM25Decoder, LFM3Decoder, MiniCPM5Decoder>;
 
     SelectedCodec Resolve(std::string_view name);
     std::vector<json> Push(SelectedDecoder &decoder, const std::string &text);

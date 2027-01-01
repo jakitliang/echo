@@ -20,7 +20,9 @@ import unittest
 EXECUTABLE = str(pathlib.Path(sys.argv.pop(1)).resolve())
 
 
-class TransportTests(unittest.TestCase):
+class TransportFixture(unittest.TestCase):
+    server_args = ()
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="echo-transport-")
         self.gate = pathlib.Path(self.directory.name) / "release"
@@ -32,7 +34,8 @@ class TransportTests(unittest.TestCase):
         multi_model = getattr(self, "catalog_mode", False)
         model_ids = ["qwen3-4b-npu"]
         if multi_model:
-            model_ids.extend(["qwen3-1.7b-npu", "lfm3-1.7b-npu", "unsupported"])
+            model_ids.extend(["qwen3-1.7b-npu", "lfm3-1.7b-npu", "lfm2.5-1.2b-npu",
+                              "minicpm5-2b-npu", "unsupported"])
         root = pathlib.Path(self.directory.name)
         variants = {}
         files = ["openvino_model.xml", "openvino_model.bin", "config.json", "generation_config.json"]
@@ -45,11 +48,13 @@ class TransportTests(unittest.TestCase):
             requested = 32767
             if multi_model and model_id != "unsupported":
                 requested = 4096 if model_id == "qwen3-1.7b-npu" else 8192
+            codec = {"lfm3-1.7b-npu": "lfm3", "lfm2.5-1.2b-npu": "lfm2.5",
+                     "minicpm5-2b-npu": "minicpm5"}.get(model_id, "default")
             variants[str(index)] = {"name": model_id, "files": files, "default_context_length": requested,
                                   "tools": model_id not in {"unsupported", "qwen3-1.7b-npu"},
-                                  "chat_codec": "lfm3" if model_id == "lfm3-1.7b-npu" else "default",
-                                  "details": {"think": model_id != "unsupported",
-                                              "think_toggleable": model_id.startswith("qwen3")},
+                                  "chat_codec": codec,
+                                  "details": {"think": model_id not in {"unsupported", "lfm2.5-1.2b-npu"},
+                                              "think_toggleable": model_id.startswith(("qwen3", "minicpm5"))},
                                   "params": {"NPUW_DEVICES": "NPU", "NPUW_FALLBACK_EXEC": False,
                                              "MIN_RESPONSE_LEN": 0, "test_gate": str(self.gate)}}
         catalog = root / "models.json"
@@ -57,7 +62,8 @@ class TransportTests(unittest.TestCase):
         self.env = {key: value for key, value in os.environ.items() if not key.upper().startswith("ECHO_")}
         self.env["ECHO_MODEL_PATH"] = str(root)
         self.process = subprocess.Popen(
-            [EXECUTABLE, "serve", model_ids[0], "--models-file", str(catalog), "--port", str(self.port)],
+            [EXECUTABLE, "serve", model_ids[0], "--models-file", str(catalog), "--port",
+             str(self.port), *self.server_args],
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
             env=self.env,
         )
@@ -104,12 +110,12 @@ class TransportTests(unittest.TestCase):
         self.clients.append(client)
         return client
 
-    def submit(self, command="answer", stream=False, **extra):
+    def submit(self, command="answer", stream=False, *, headers=None, **extra):
         body = {"model": "qwen3-4b-npu", "messages": [{"role": "user", "content": command}],
                 "stream": stream, "max_tokens": 32, **extra}
         client = self.connect()
         client.request("POST", "/v1/chat/completions", json.dumps(body),
-                       {"Content-Type": "application/json"})
+                       {"Content-Type": "application/json", **(headers or {})})
         return client
 
     def answer(self):
@@ -118,6 +124,81 @@ class TransportTests(unittest.TestCase):
         body = json.loads(response.read())
         self.assertEqual(body["choices"][0]["message"]["content"], "2")
         return body
+
+    def preflight(self, origin, target="/v1/chat/completions", method="POST"):
+        client = self.connect()
+        client.request("OPTIONS", target, headers={
+            "Origin": origin, "Access-Control-Request-Method": method,
+            "Access-Control-Request-Headers": "authorization,content-type",
+        })
+        return client.getresponse()
+
+
+class CorsAllowlistTests(TransportFixture):
+    server_args = ("--cors-origins", "http://localhost:3000,https://app.example")
+
+    def test_preflight(self):
+        response = self.preflight("https://app.example")
+        self.assertEqual(response.status, 204)
+        self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "https://app.example")
+        self.assertEqual(response.getheader("Access-Control-Allow-Methods"), "POST")
+        self.assertEqual(response.getheader("Access-Control-Allow-Headers").lower(),
+                         "authorization, content-type")
+        self.assertEqual(response.read(), b"")
+        response = self.preflight("http://localhost:3000", "/v1/models", "GET")
+        self.assertEqual(response.status, 204)
+        self.assertEqual(response.getheader("Access-Control-Allow-Methods"), "GET")
+        self.assertEqual(self.preflight("http://localhost:3000", method="DELETE").status, 403)
+        self.assertEqual(self.preflight("http://localhost:3000", "/other").status, 404)
+        response = self.preflight("http://localhost:3001")
+        self.assertEqual(response.status, 403)
+        self.assertIsNone(response.getheader("Access-Control-Allow-Origin"))
+
+    def test_json_sse_and_error_headers(self):
+        origin = "http://localhost:3000"
+        for stream, extra, status in ((False, {}, 200), (True, {}, 200),
+                                      (False, {"model": "unknown"}, 400)):
+            with self.subTest(stream=stream, status=status):
+                response = self.submit(stream=stream, headers={"Origin": origin}, **extra).getresponse()
+                self.assertEqual(response.status, status)
+                self.assertEqual(response.getheader("Access-Control-Allow-Origin"), origin)
+                self.assertEqual(response.getheader("Vary"), "Origin")
+                self.assertIsNone(response.getheader("Access-Control-Allow-Credentials"))
+                if stream:
+                    self.assertIn(b"data: [DONE]", response.read())
+        response = self.submit(headers={"Origin": "http://localhost:3001"}).getresponse()
+        self.assertEqual(response.status, 200)
+        self.assertIsNone(response.getheader("Access-Control-Allow-Origin"))
+
+
+class CorsWildcardTests(TransportFixture):
+    server_args = ("--cors-origins", "*")
+
+    def test_wildcard(self):
+        origin = "https://browser.example"
+        response = self.preflight(origin)
+        self.assertEqual(response.status, 204)
+        self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
+        response = self.submit(headers={"Origin": origin}).getresponse()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "*")
+        self.assertIsNone(self.submit().getresponse().getheader("Access-Control-Allow-Origin"))
+
+
+class TransportTests(TransportFixture):
+    def test_cors_disabled_by_default(self):
+        origin = "https://browser.example"
+        self.assertEqual(self.preflight(origin).status, 404)
+        response = self.submit(headers={"Origin": origin}).getresponse()
+        self.assertEqual(response.status, 200)
+        self.assertIsNone(response.getheader("Access-Control-Allow-Origin"))
+
+    def test_invalid_cors_origins(self):
+        for value in ("http://localhost:3000/path", "*,https://app.example"):
+            result = subprocess.run([EXECUTABLE, "serve", "--cors-origins", value],
+                                    capture_output=True, text=True, timeout=5)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("--cors-origins expects", result.stderr)
 
     def test_sse_framing_and_completion(self):
         response = self.submit(stream=True).getresponse()
@@ -228,7 +309,7 @@ class TransportTests(unittest.TestCase):
                     response.read()
         self.answer()
 
-    def test_omitted_output_limit_uses_remaining_context(self):
+    def test_default_output_limit_does_not_require_full_budget_to_fit(self):
         # Bypass submit()'s explicit32 fixture budget. No model-name-derived
         # production capacity: these are synthetic fixture token counts only.
         for output_key in (None, "max_tokens", "max_completion_tokens"):
@@ -492,8 +573,9 @@ class CatalogTests(TransportTests):
         executable = shutil.copy2(EXECUTABLE, bin_dir)
         catalog = json.loads((root / "models.json").read_text())
         default_model = "lfm2.5-1.2b-npu"
-        catalog["models"]["lfm2.5"] = {"1.2b": {**catalog["models"]["fixture"]["0"],
-                                                "name": default_model}}
+        variants = catalog["models"]["fixture"]
+        default_key = next(key for key, value in variants.items() if value["name"] == default_model)
+        catalog["models"]["lfm2.5"] = {"1.2b": variants.pop(default_key)}
         (bin_dir / "model_list.json").write_text(json.dumps(catalog))
         (package / "model_list.json").write_text("{}")
         cwd = root / "caller"
@@ -501,8 +583,6 @@ class CatalogTests(TransportTests):
         (cwd / "model_list.json").write_text("{}")
         library = root / "models \u6a21\u578b"
         shutil.copytree(root / "exports", library / "exports")
-        shutil.copytree(library / "exports" / "qwen3-4b-npu",
-                        library / "exports" / default_model)
         env = {**self.env, "ECHO_CONTEXT_LENGTH": "2048", "ECHO_MODEL_PATH": str(library)}
         for model, flags, expected in (("qwen3-1.7b-npu", [], 2048),
                                        ("fixture:1", ["--default-context", "1024"], 1024),
@@ -564,7 +644,8 @@ class CatalogTests(TransportTests):
         response = client.getresponse()
         self.assertEqual(response.status, 200)
         ids = [m["id"] for m in json.loads(response.read())["data"]]
-        self.assertEqual(len(ids), 4)
+        self.assertCountEqual(ids, ["qwen3-4b-npu", "qwen3-1.7b-npu", "lfm3-1.7b-npu",
+                                    "lfm2.5-1.2b-npu", "minicpm5-2b-npu", "unsupported"])
         for model in ("qwen3-1.7b-npu", "lfm3-1.7b-npu", "qwen3-4b-npu"):
             for stream in (False, True):
                 response = self.submit(model=model, stream=stream,
@@ -612,6 +693,88 @@ class CatalogTests(TransportTests):
         response = self.submit(model=model, messages=messages).getresponse()
         self.assertEqual(response.status, 400)
         self.assertIn("must be a JSON object", json.loads(response.read())["error"]["message"])
+
+    def test_minicpm5_tool_round_trip(self):
+        model = "minicpm5-2b-npu"
+        tools = [{"type": "function", "function": {"name": "lookup", "parameters": {
+            "type": "object", "properties": {"key": {"type": "string"},
+                                             "count": {"type": "integer"}}}}}]
+        response = self.submit("minicpm5-tool", model=model, tools=tools).getresponse()
+        self.assertEqual(response.status, 200)
+        choice = json.loads(response.read())["choices"][0]
+        self.assertEqual(choice["finish_reason"], "tool_calls")
+        self.assertEqual(choice["message"]["content"], "Checking.")
+        calls = choice["message"]["tool_calls"]
+        self.assertEqual([call["id"] for call in calls], ["call_0", "call_1"])
+        self.assertEqual([json.loads(call["function"]["arguments"]) for call in calls],
+                         [{"key": "</function></param>&\n001", "count": 2}, {"key": "002"}])
+
+        response = self.submit("minicpm5-tool", stream=True, model=model, tools=tools).getresponse()
+        self.assertEqual(response.status, 200)
+        events = [line[6:] for line in response.read().decode().splitlines() if line.startswith("data: ")]
+        self.assertEqual(events[-1], "[DONE]")
+        chunks = [json.loads(event)["choices"][0] for event in events[:-1]]
+        self.assertEqual(chunks[-1]["finish_reason"], "tool_calls")
+        self.assertEqual([call for chunk in chunks for call in chunk["delta"].get("tool_calls", [])],
+                         [dict(call, index=index) for index, call in enumerate(calls)])
+
+        messages = [{"role": "user", "content": "minicpm5-tool"}, choice["message"],
+                    *[{"role": "tool", "tool_call_id": call["id"], "content": "minicpm5-tool-result"}
+                      for call in calls]]
+        response = self.submit(model=model, messages=messages, tools=tools, tool_choice="none").getresponse()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(json.loads(response.read())["choices"][0]["message"]["content"],
+                         "minicpm5-tool-result")
+        response = self.submit("minicpm5-invalid-tool", model=model, tools=tools).getresponse()
+        self.assertEqual(response.status, 503)
+        self.assertIn("error", json.loads(response.read()))
+
+    def test_lfm25_tool_round_trip(self):
+        model = "lfm2.5-1.2b-npu"
+        tools = [{"type": "function", "function": {"name": "lookup", "parameters": {
+            "type": "object", "properties": {"key": {"type": "string"},
+                                             "filters": {"type": "object"}}}}}]
+        response = self.submit(command="lfm25-tool", model=model, tools=tools).getresponse()
+        self.assertEqual(response.status, 200)
+        choice = json.loads(response.read())["choices"][0]
+        self.assertEqual(choice["finish_reason"], "tool_calls")
+        calls = choice["message"]["tool_calls"]
+        self.assertEqual([call["id"] for call in calls], ["call_0", "call_1"])
+        self.assertEqual([call["function"]["name"] for call in calls], ["lookup", "lookup"])
+        self.assertEqual([json.loads(call["function"]["arguments"]) for call in calls],
+                         [{"key": "O'Brien, 001", "filters": {"values": [2, True, None]}},
+                          {"key": "002"}])
+
+        response = self.submit(command="lfm25-tool", stream=True, model=model, tools=tools).getresponse()
+        self.assertEqual(response.status, 200)
+        lines = response.read().decode().splitlines()
+        self.assertIn("data: [DONE]", lines)
+        chunks = [json.loads(line[6:])["choices"][0] for line in lines
+                  if line.startswith("data: ") and line != "data: [DONE]"]
+        self.assertEqual(chunks[-1]["finish_reason"], "tool_calls")
+        streamed = [call for chunk in chunks for call in chunk["delta"].get("tool_calls", [])]
+        self.assertEqual(streamed, [dict(call, index=index) for index, call in enumerate(calls)])
+
+        messages = [{"role": "user", "content": "lfm25-tool"}, choice["message"],
+                    *[{"role": "tool", "tool_call_id": call["id"], "content": "lfm25-tool-result"}
+                      for call in calls]]
+        response = self.submit(model=model, messages=messages, tools=tools, tool_choice="none").getresponse()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(json.loads(response.read())["choices"][0]["message"]["content"],
+                         "lfm25-tool-result")
+        calls[0]["function"]["arguments"] = "[]"
+        response = self.submit(model=model, messages=messages).getresponse()
+        self.assertEqual(response.status, 400)
+        self.assertIn("must be a JSON object", json.loads(response.read())["error"]["message"])
+
+    def test_lfm25_rejects_invalid_generated_tools(self):
+        tools = [{"type": "function", "function": {"name": "lookup"}}]
+        for command in ("lfm25-invalid-tool", "lfm25-unknown-tool"):
+            with self.subTest(command=command):
+                response = self.submit(command=command, model="lfm2.5-1.2b-npu", tools=tools).getresponse()
+                self.assertEqual(response.status, 503)
+                self.assertNotIn("tool_calls", json.loads(response.read()))
+        self.answer()
 
     def test_unknown_model_rejected_without_switch(self):
         response = self.submit(model="not-registered").getresponse()

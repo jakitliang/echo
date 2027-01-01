@@ -31,7 +31,7 @@ namespace Echo::Server {
 
         struct Listener : std::enable_shared_from_this<Listener> {
             Listener(net::io_context &io, unsigned short port, Inference::GenerationWorker &worker,
-                     std::string modelId);
+                     std::string modelId, const std::vector<std::string> &corsOrigins);
             void Start();
             void Stop();
 
@@ -39,12 +39,14 @@ namespace Echo::Server {
             tcp::acceptor acceptor;
             Inference::GenerationWorker &worker;
             const std::string modelId;
+            const std::vector<std::string> corsOrigins;
             std::vector<std::weak_ptr<Session>> clients;
         };
 
         Listener::Listener(net::io_context &io, unsigned short port,
-                           Inference::GenerationWorker &worker, std::string modelId)
-            : acceptor(io), worker(worker), modelId(std::move(modelId)) {
+                           Inference::GenerationWorker &worker, std::string modelId,
+                           const std::vector<std::string> &corsOrigins)
+            : acceptor(io), worker(worker), modelId(std::move(modelId)), corsOrigins(corsOrigins) {
             // Intentionally no configurable bind address, wildcard, or IPv6 fallback.
             const tcp::endpoint endpoint(net::ip::address_v4::loopback(), port);
             acceptor.open(endpoint.protocol());
@@ -68,7 +70,7 @@ namespace Echo::Server {
                                   clients.end());
                     if (clients.size() < connectionLimit) {
                         auto client = std::make_shared<Session>(std::move(socket), self->worker,
-                                                                self->modelId);
+                                                                self->modelId, self->corsOrigins);
                         clients.push_back(client);
                         client->Start();
                     } else {
@@ -95,9 +97,9 @@ namespace Echo::Server {
     } // namespace
 
     void RunHttpServer(unsigned short port, Inference::GenerationWorker &worker,
-                       const std::string &modelId) {
+                       const std::string &modelId, const std::vector<std::string> &corsOrigins) {
         net::io_context io(1); // Exactly one thread owns all sockets and HTTP state.
-        auto server = std::make_shared<Listener>(io, port, worker, modelId);
+        auto server = std::make_shared<Listener>(io, port, worker, modelId, corsOrigins);
         net::signal_set signals(io, SIGINT, SIGTERM);
         signals.async_wait([&](error_code ec, int) {
             if (!ec) {

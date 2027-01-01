@@ -81,6 +81,46 @@ namespace Echo::Inference {
                     if (!request.Tools.empty() || arguments != json{{"key", "001"}, {"count", 2}})
                         throw std::invalid_argument("Invalid normalized LFM3 tool history");
                     callback(command);
+                } else if (command == "lfm25-tool") {
+                    if (request.Tools.size() != 1 || request.Tools.at(0).at("name") != "lookup" ||
+                        request.Tools.at(0).at("parameters").at("type") != "object" ||
+                        request.Tools.at(0).contains("function"))
+                        throw std::invalid_argument("Invalid LFM2.5 tool definitions");
+                    callback("<|tool_call_");
+                    callback(R"(start|>[lookup(key='O\'Brien, 001', filters={"values":[2, True, None]}), lookup(key="002")])");
+                    callback("<|tool_call_end|>");
+                } else if (command == "lfm25-tool-result") {
+                    const auto &calls = request.Messages.at(1).at("tool_calls");
+                    if (!request.Tools.empty() || calls.size() != 2 ||
+                        calls.at(0).at("function").at("arguments") !=
+                            json{{"key", "O'Brien, 001"},
+                                 {"filters", {{"values", json::array({2, true, nullptr})}}}} ||
+                        calls.at(1).at("function").at("arguments") != json{{"key", "002"}})
+                        throw std::invalid_argument("Invalid normalized LFM2.5 tool history");
+                    callback(command);
+                } else if (command == "lfm25-invalid-tool") {
+                    callback("<|tool_call_start|>[lookup(key='001', key='002')]<|tool_call_end|>");
+                } else if (command == "lfm25-unknown-tool") {
+                    callback("<|tool_call_start|>[unknown(key='001')]<|tool_call_end|>");
+                } else if (command == "minicpm5-tool") {
+                    if (!request.PreserveSpecialTokens || request.ApplyChatTemplatePolyfills ||
+                        !request.AdaptChatTemplate)
+                        throw std::invalid_argument("Missing MiniCPM5 backend options");
+                    callback("Checking.<func");
+                    callback("tion name=\"lookup\"><param name=\"key\"><![CDATA[</function></param>&");
+                    callback("\n001]]></param><param name=\"count\">2</param></func");
+                    callback("tion><function name=\"lookup\"><param name=\"key\">002</param></function><|im_");
+                    callback("end|>");
+                } else if (command == "minicpm5-tool-result") {
+                    const auto &calls = request.Messages.at(1).at("tool_calls");
+                    if (!request.Tools.empty() || calls.size() != 2 ||
+                        calls.at(0).at("function").at("arguments") !=
+                            json{{"key", "</function></param>&\n001"}, {"count", 2}} ||
+                        calls.at(1).at("function").at("arguments") != json{{"key", "002"}})
+                        throw std::invalid_argument("Invalid normalized MiniCPM5 tool history");
+                    callback(command);
+                } else if (command == "minicpm5-invalid-tool") {
+                    callback("<function name=\"lookup\"><param name=\"key\">001</function>");
                 } else if (command == "partial-malformed-tool") {
                     callback("prefix");
                     callback("<tool_call>{broken}</tool_call>");

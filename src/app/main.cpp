@@ -12,10 +12,12 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <regex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 #include "echo/inference/generation.hpp"
 #include "echo/server/http_server.hpp"
@@ -61,6 +63,7 @@ namespace {
         std::filesystem::path ModelPath;
         std::string ModelId = defaultModelId;
         unsigned short Port = defaultPort;
+        std::vector<std::string> CorsOrigins;
         bool Help = false;
         bool DryRun = false;
         bool Repair = false;
@@ -69,6 +72,26 @@ namespace {
         Echo::App::ListFilter Filter = Echo::App::ListFilter::All;
         std::optional<size_t> DefaultContext;
     };
+
+    std::vector<std::string> parseCorsOrigins(const std::string &value) {
+        if (value == "*") return {"*"};
+
+        static const std::regex originPattern(
+            R"(https?://([a-zA-Z0-9.-]+|\[[a-fA-F0-9:]+\])(:[0-9]{1,5})?)");
+        std::vector<std::string> origins;
+        for (size_t start = 0;;) {
+            const auto end = value.find(',', start);
+            auto origin = value.substr(start, end == std::string::npos ? end : end - start);
+            if (!std::regex_match(origin, originPattern)) {
+                throw std::invalid_argument(
+                    "--cors-origins expects '*' or a comma-separated list of HTTP(S) origins "
+                    "without paths or spaces");
+            }
+            origins.push_back(std::move(origin));
+            if (end == std::string::npos) return origins;
+            start = end + 1;
+        }
+    }
 
     size_t parseDefaultContext(const std::string &value, const char *source) {
         int tokens = 0;
@@ -131,7 +154,7 @@ namespace {
                 }
             }
             if (name != "--models-file" && name != "--model-path" &&
-                !(action == Command::Serve && name == "--port") &&
+                !(action == Command::Serve && (name == "--port" || name == "--cors-origins")) &&
                 !((action == Command::Serve || action == Command::Run) && name == "--default-context") &&
                 !(action == Command::List && name == "--filter")) {
                 throw std::invalid_argument("Unknown option: " + name);
@@ -149,6 +172,8 @@ namespace {
                 result.Filter = Echo::App::parseListFilter(value);
             } else if (name == "--default-context") {
                 result.DefaultContext = parseDefaultContext(value, "--default-context");
+            } else if (name == "--cors-origins") {
+                result.CorsOrigins = parseCorsOrigins(value);
             } else {
                 unsigned port = 0;
                 const auto parsed =
@@ -212,7 +237,8 @@ int main(int argc, char **argv) {
             }
             std::cout
                 << "Echo: loopback-only OpenAI-compatible NPU server\n"
-                   "Usage: elm serve [MODEL] [--port PORT] [--default-context TOKENS] [--model-path DIR]\n"
+                   "Usage: elm serve [MODEL] [--port PORT] [--cors-origins ORIGINS] "
+                   "[--default-context TOKENS] [--model-path DIR]\n"
                    "       elm run MODEL [--default-context TOKENS] [--model-path DIR]\n"
 #ifdef _WIN32
                    "       elm pull MODEL [--dry-run] [--repair] [--quiet] [--model-path DIR]\n"
@@ -230,6 +256,7 @@ int main(int argc, char **argv) {
                    "  --port PORT       127.0.0.1 TCP port (default: "
                 << defaultPort
                 << ")\n"
+                   "  --cors-origins ORIGINS  Comma-separated HTTP(S) origins or '*' (default: disabled)\n"
                    "  --help            Show this help\n"
                    "  --version         Show the application version\n";
             return 0;
@@ -300,7 +327,7 @@ int main(int argc, char **argv) {
 #endif
         const auto initialPlan = initial->PlanFor(initial->DefaultContext);
         Echo::Inference::GenerationWorker worker(loadBackend, *initial, initialPlan, models);
-        Echo::Server::RunHttpServer(options.Port, worker, initial->Id);
+        Echo::Server::RunHttpServer(options.Port, worker, initial->Id, options.CorsOrigins);
         return 0;
 #endif
     } catch (const std::exception &error) {

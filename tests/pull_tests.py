@@ -28,7 +28,7 @@ def main():
             return run("pull", *args, success=success)
 
         assert "Unknown model" in pull("no-such-model", success=False)
-        for tag in ("qwen3:4b", "qwen3:1.7b", "lfm2.5:1.2b", "lfm3:1.7b"):
+        for tag in ("qwen3:4b", "qwen3:1.7b", "lfm2.5:1.2b", "lfm3:1.7b", "minicpm5:2b"):
             assert "Total download: up to " in pull(tag, "--dry-run")
         assert "678444114 bytes" in pull("lfm2.5-1.2b-npu", "--dry-run")
         assert not library.exists()

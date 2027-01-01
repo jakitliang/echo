@@ -31,13 +31,16 @@ namespace Echo::Inference {
         bool Thinking = false;
         // Missing is distinct from explicit false: let the installed template decide.
         bool ThinkingExplicit = false;
-        // Omitted means use the actual remaining context, not a hidden fixed cap.
+        // An omitted limit uses the server default, bounded by remaining context.
         std::optional<size_t> MaxTokens;
         // Exact prompt+output budget; selects a padded physical NPU profile.
         std::optional<size_t> NumCtx;
         std::optional<double> Temperature;
         std::optional<double> TopP;
         std::vector<std::string> Stop;
+        std::string (*AdaptChatTemplate)(std::string) = nullptr;
+        bool ApplyChatTemplatePolyfills = true;
+        bool PreserveSpecialTokens = false;
     };
 
     // Resolve omitted output from the exact prompt and

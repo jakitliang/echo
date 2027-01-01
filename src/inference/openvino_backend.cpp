@@ -27,6 +27,7 @@
 #include <openvino/genai/generation_config.hpp>
 #include <openvino/genai/json_container.hpp>
 #include <openvino/genai/llm_pipeline.hpp>
+#include <openvino/genai/text_streamer.hpp>
 
 #include "echo/inference/openvino_backend.hpp"
 #include "echo/inference/npu_context.hpp"
@@ -215,8 +216,8 @@ namespace Echo::Inference {
             double firstCallbackMs = -1;
             size_t textCallbacks = 0;
             ov::genai::GenerationConfig config;
+            auto tokenizer = pipeline->get_tokenizer();
             try {
-                auto tokenizer = pipeline->get_tokenizer();
                 const ov::genai::ChatHistory history(
                     ov::genai::JsonContainer::from_json_string(request.Messages.dump()));
                 const std::optional<ov::genai::JsonContainer> tools{
@@ -226,7 +227,11 @@ namespace Echo::Inference {
                     extraContext = ov::genai::JsonContainer::from_json_string(
                         json{{"enable_thinking", request.Thinking}}.dump());
                 }
-                prompt = tokenizer.apply_chat_template(history, true, {}, tools, extraContext);
+                const auto chatTemplate = request.AdaptChatTemplate
+                    ? request.AdaptChatTemplate(tokenizer.get_chat_template()) : std::string{};
+                const ov::AnyMap templateOptions{{"apply_polyfills", request.ApplyChatTemplatePolyfills}};
+                prompt = tokenizer.apply_chat_template(history, true, chatTemplate, tools,
+                                                       extraContext, templateOptions);
                 templateMs = elapsed();
                 // IMPORTANT: official pipeline_static.cpp uses add_special_tokens(true)
                 // for string generation with apply_chat_template=false. Count exactly
@@ -300,9 +305,14 @@ namespace Echo::Inference {
                 const auto sdkStartedMs = elapsed();
                 // Prefill cancellation is cooperative between completed chunks;
                 // never forcibly interrupt an in-flight NPU inference.
+                ov::genai::StreamerVariant outputStreamer{streamer};
+                if (request.PreserveSpecialTokens) {
+                    outputStreamer = std::make_shared<ov::genai::TextStreamer>(
+                        tokenizer, streamer, ov::AnyMap{{"skip_special_tokens", false}});
+                }
                 auto output = pipeline->generate(ov::genai::StringInputs{prompt},
                                                  ov::genai::OptionalGenerationConfig{config},
-                                                 ov::genai::StreamerVariant{streamer});
+                                                 outputStreamer);
                 const auto sdkFinishedMs = elapsed();
                 // Metadata only: never log user prompts, generated text or credentials.
                 // Official static-pipeline TTFT is NOT an exact prefill timer; its

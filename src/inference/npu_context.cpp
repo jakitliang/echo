@@ -14,10 +14,9 @@
 
 namespace Echo::Inference {
 
-    // Resolve omitted output from the exact prompt and
-    // configured runtime context. Thinking and answer share this output budget.
     size_t validateContextLimit(const InferenceRequest &request, size_t promptTokens,
                                 size_t maxPromptLen, size_t contextCapacity) {
+        constexpr size_t defaultMaxTokens = 4096;
         if (request.NumCtx && (*request.NumCtx == 0 || *request.NumCtx > contextCapacity)) {
             throw std::invalid_argument(
                 "num_ctx must be positive and within compiled NPU capacity");
@@ -29,12 +28,12 @@ namespace Echo::Inference {
             throw std::invalid_argument(
                 "Request exceeds configured NPU capacity: prompt=" + std::to_string(promptTokens) +
                 ", output=" +
-                (request.MaxTokens ? std::to_string(*request.MaxTokens) : "remaining") +
+                (request.MaxTokens ? std::to_string(*request.MaxTokens) : "auto") +
                 ", MAX_PROMPT_LEN=" + std::to_string(maxPromptLen) +
                 ", conservative total budget=" + std::to_string(contextCapacity) +
                 "; nothing was truncated");
         }
-        return request.MaxTokens.value_or(limit - promptTokens);
+        return request.MaxTokens.value_or(std::min(defaultMaxTokens, limit - promptTokens));
     }
 
     size_t positiveContextLength(const json &value) {

@@ -57,8 +57,9 @@ The default library is `%USERPROFILE%\.elm`, with one directory per model under 
 | --- | --- | --- |
 | [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | Thinking can be toggled; supports tool calls |
 | [`qwen3:1.7b`](https://huggingface.co/jakitliang/Echo-Qwen3-1.7B-NPU) | `qwen3-1.7b-npu` | Thinking can be toggled; supports tool calls |
-| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | Default; no thinking toggle or tool calls |
+| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | Default; tool calling, no thinking mode |
 | [`lfm3:1.7b`](https://huggingface.co/OpenVINO/LFM3-1.7B-int4-gq-ov/tree/7ab4d0a54439ccff70678e374e517cb3880b0de6) | `lfm3-1.7b-npu` | Intel OpenVINO LFM3 INT4; thinking can be toggled; supports tool calls |
+| [`minicpm5:2b`](https://huggingface.co/OpenVINO/MiniCPM5-2B-int4-gq-ov/tree/f609cd6cdc040f08fcc0860ec23897b7b6a9f495) | `minicpm5-2b-npu` | Intel OpenVINO MiniCPM5 INT4 GQ; thinking can be toggled; supports tool calls |
 
 `pull` also accepts the model ID. See the linked model repositories for the models' license terms.
 
@@ -125,6 +126,14 @@ Echo listens on `127.0.0.1:18080` by default. The first load can take longer whi
 
 In Chatbox or another OpenAI-compatible client, set the API base URL to `http://127.0.0.1:18080/v1` and select an installed model ID. If you changed the port, update the URL. Echo does not require or validate an API key. It does not listen on other network interfaces.
 
+Cross-origin browser access is disabled by default. To allow a web app, pass its exact origin (scheme, host, and port, without a path):
+
+```powershell
+.\bin\elm.exe serve --cors-origins 'http://localhost:3000'
+```
+
+Separate multiple origins with commas and no spaces. `--cors-origins '*'` allows any website to read responses if the browser permits the connection. Prefer specific origins; Echo does not authenticate requests. This option does not change the loopback-only listen address.
+
 To list models or send a test message directly from PowerShell:
 
 ```powershell
@@ -145,6 +154,8 @@ Set `stream: true` to receive server-sent events. On models that support it, `ch
 ## Context length
 
 `num_ctx` sets the per-request token budget for the full prompt plus the maximum output (`max_tokens`). Leave it out to use the default. If you set it, use a positive integer within that model's supported range. Requests that do not fit return HTTP 400 instead of truncating the prompt.
+
+If neither `max_tokens` nor `max_completion_tokens` is set, EchoLM generates at most 4096 tokens, or fewer if less context remains. Thinking and reply text share this budget. Set an explicit output limit to override the default.
 
 See [Environment variables](#environment-variables) for how to configure the default window. Changing the model or context window can load a different pipeline and may trigger compilation if there is no cached plan.
 
