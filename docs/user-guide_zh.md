@@ -59,10 +59,12 @@ ZIP 不含模型权重。在 Windows 上，`pull` 从 Hugging Face 下载固定�
 | [`qwen3:1.7b`](https://huggingface.co/jakitliang/Echo-Qwen3-1.7B-NPU) | `qwen3-1.7b-npu` | 可切换思考模式，支持工具调用 |
 | [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | Instruct（默认模型）；支持工具调用，无思考模式 |
 | [`lfm2.5:1.2b-thinking`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-Thinking-NPU/tree/42968b421b2b6e81620f7b77d5028787073a7356) | `lfm2.5-1.2b-thinking-npu` | 始终思考；支持工具调用 |
-| [`lfm2.5:2.6b`](https://huggingface.co/jakitliang/Echo-LFM2.5-2.6B-NPU/tree/94f0cfe998eb078dffeb4fb518694573961b79ac) | `lfm2.5-2.6b-npu` | Echo OpenVINO INT4 导出；默认思考，可实验性跳过；支持工具调用；默认 32K 上下文 |
+| [`lfm2.5:2.6b`](https://huggingface.co/jakitliang/Echo-LFM2.5-2.6B-NPU/tree/94f0cfe998eb078dffeb4fb518694573961b79ac) | `lfm2.5-2.6b-npu` | Echo OpenVINO INT4 导出；默认思考，可实验性跳过；支持工具调用 |
 | [`minicpm5:2b`](https://huggingface.co/OpenVINO/MiniCPM5-2B-int4-gq-ov/tree/f609cd6cdc040f08fcc0860ec23897b7b6a9f495) | `minicpm5-2b-npu` | Intel OpenVINO 官方 INT4 GQ；可切换思考模式，支持工具调用 |
 
 `pull` 也接受模型 ID。各模型的许可条款见上表链接的模型仓库。
+
+清单中 Qwen3 和 LFM2.5 的默认上下文为 8K token，MiniCPM5 为 4K。这些是默认值，不是上限；在模型有效容量允许时，可用 `num_ctx` 为单次请求选择更大的窗口。
 
 随包的 `bin\model_list.json` 列出了每个模型所需的文件。没有对应目录的模型不会出现在列表里；如果目录已存在但文件不全，启动时会报错。
 
