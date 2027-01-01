@@ -27,6 +27,7 @@ def main():
         bundled = json.loads(run("-j"))["models"]
         entries = {(row["name"], row["id"]) for row in bundled}
         assert ("lfm2.5:1.2b", "lfm2.5-1.2b-npu") in entries
+        assert ("lfm2.5:1.2b-thinking", "lfm2.5-1.2b-thinking-npu") in entries
         assert ("lfm2.5:2.6b", "lfm2.5-2.6b-npu") in entries
         assert all(row["name"] != "lfm3:1.7b" and row["id"] != "lfm3-1.7b-npu"
                    for row in bundled)

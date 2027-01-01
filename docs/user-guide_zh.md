@@ -57,7 +57,8 @@ ZIP 不含模型权重。在 Windows 上，`pull` 从 Hugging Face 下载固定�
 | --- | --- | --- |
 | [`qwen3:4b`](https://huggingface.co/jakitliang/Echo-Qwen3-4B-NPU) | `qwen3-4b-npu` | 可切换思考模式，支持工具调用 |
 | [`qwen3:1.7b`](https://huggingface.co/jakitliang/Echo-Qwen3-1.7B-NPU) | `qwen3-1.7b-npu` | 可切换思考模式，支持工具调用 |
-| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | 默认模型；支持工具调用，无思考模式 |
+| [`lfm2.5:1.2b`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-NPU) | `lfm2.5-1.2b-npu` | Instruct（默认模型）；支持工具调用，无思考模式 |
+| [`lfm2.5:1.2b-thinking`](https://huggingface.co/jakitliang/Echo-LFM2.5-1.2B-Thinking-NPU/tree/42968b421b2b6e81620f7b77d5028787073a7356) | `lfm2.5-1.2b-thinking-npu` | 始终思考；支持工具调用 |
 | [`lfm2.5:2.6b`](https://huggingface.co/jakitliang/Echo-LFM2.5-2.6B-NPU/tree/94f0cfe998eb078dffeb4fb518694573961b79ac) | `lfm2.5-2.6b-npu` | Echo OpenVINO INT4 导出；默认思考，可实验性跳过；支持工具调用；默认 32K 上下文 |
 | [`minicpm5:2b`](https://huggingface.co/OpenVINO/MiniCPM5-2B-int4-gq-ov/tree/f609cd6cdc040f08fcc0860ec23897b7b6a9f495) | `minicpm5-2b-npu` | Intel OpenVINO 官方 INT4 GQ；可切换思考模式，支持工具调用 |
 

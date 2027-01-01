@@ -38,6 +38,10 @@ def main():
             assert "Total download: up to 1549631199 bytes" in pull(name, "--dry-run")
         local_check = run("check", "lfm2.5-2.6b-npu", success=False)
         assert "openvino_model.bin: missing" in local_check and "Model verification failed." in local_check
+        for name in ("lfm2.5:1.2b-thinking", "lfm2.5-1.2b-thinking-npu"):
+            assert "Total download: up to 678444162 bytes" in pull(name, "--dry-run")
+        thinking_check = run("check", "lfm2.5-1.2b-thinking-npu", success=False)
+        assert "openvino_model.bin: missing" in thinking_check
         assert not library.exists()
 
         revision = "a" * 40

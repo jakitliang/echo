@@ -70,6 +70,29 @@
                 "files": ["config.json", "generation_config.json", "chat_template.jinja", "tokenizer.json", "tokenizer_config.json", "openvino_model.xml", "openvino_model.bin", "openvino_tokenizer.xml", "openvino_tokenizer.bin", "openvino_detokenizer.xml", "openvino_detokenizer.bin"],
                 "details": {"format": "OpenVINO IR", "family": "lfm2.5", "think": false, "think_toggleable": false, "parameter_size": "1.2B"}
             },
+            "1.2b-thinking": {
+                "name": "lfm2.5-1.2b-thinking-npu",
+                "source": {"repo": "jakitliang/Echo-LFM2.5-1.2B-Thinking-NPU", "revision": "42968b421b2b6e81620f7b77d5028787073a7356"},
+                "tools": true,
+                "chat_codec": "lfm2.5",
+                "default_context_length": 32768,
+                "params": {
+                    "NPUW_DEVICES": "NPU",
+                    "NPUW_FALLBACK_EXEC": false,
+                    "NPUW_ATTN_HFA_FUSED": false,
+                    "MIN_RESPONSE_LEN": 0,
+                    "PREFILL_HINT": "DYNAMIC",
+                    "NPUW_LLM_PREFILL_CHUNK_SIZE": 128,
+                    "NPUW_LLM_PREFILL_ATTENTION_HINT": "HFA",
+                    "NPUW_LLM_GENERATE_PYRAMID": true,
+                    "NPUW_LLM_ENABLE_PREFIX_CACHING": false,
+                    "NPUW_LLM_PREFIX_CACHING_MAX_NUM_BLOCKS": 8,
+                    "COMPILATION_NUM_THREADS": 1
+                },
+                "files": ["config.json", "generation_config.json", "chat_template.jinja", "tokenizer.json", "tokenizer_config.json", "openvino_model.xml", "openvino_model.bin", "openvino_tokenizer.xml", "openvino_tokenizer.bin", "openvino_detokenizer.xml", "openvino_detokenizer.bin"],
+                "details": {"format": "OpenVINO IR", "family": "lfm2.5", "think": true, "think_toggleable": false, "parameter_size": "1.2B"},
+                "label": ["reasoning", "tool-calling"]
+            },
             "2.6b": {
                 "name": "lfm2.5-2.6b-npu",
                 "source": {"repo": "jakitliang/Echo-LFM2.5-2.6B-NPU", "revision": "94f0cfe998eb078dffeb4fb518694573961b79ac"},
